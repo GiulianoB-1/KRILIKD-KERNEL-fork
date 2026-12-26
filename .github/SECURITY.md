@@ -32,7 +32,7 @@ too; it also belongs to that project.
 fixed first, then described in the release notes, with credit if you want it.
 
 The other KRILIKD projects have their own Security tabs:
-[KriSUFS](https://github.com/krilikd-factory/KriSUFS/security) ·
+[KriSUSFS](https://github.com/krilikd-factory/KriSUSFS/security) ·
 [KriZygisk](https://github.com/krilikd-factory/KriZygisk/security) ·
 [KRINTEGRITY](https://github.com/krilikd-factory/KRINTEGRITY/security) ·
 [AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost/security).
@@ -66,7 +66,7 @@ sysfs, шлюз exec, встроенный root-менеджер и модули
 исправляется, потом описывается в заметках к выпуску — с упоминанием автора, если он этого хочет.
 
 У остальных проектов KRILIKD свои вкладки Security:
-[KriSUFS](https://github.com/krilikd-factory/KriSUFS/security) ·
+[KriSUSFS](https://github.com/krilikd-factory/KriSUSFS/security) ·
 [KriZygisk](https://github.com/krilikd-factory/KriZygisk/security) ·
 [KRINTEGRITY](https://github.com/krilikd-factory/KRINTEGRITY/security) ·
 [AutoSystemBoost](https://github.com/krilikd-factory/AutoSystemBoost/security).

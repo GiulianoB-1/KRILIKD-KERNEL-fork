@@ -15,7 +15,7 @@ After flashing a KRILIKD kernel, do these checks in order.
 - [ ] Reboot.
 
 > [!NOTE]
-> One SUSFS module is enough. With the whole KRILIKD stack that module is [KriSUFS](https://github.com/krilikd-factory/KriSUFS): it disables susfs4ksu-module when it is installed.
+> One SUSFS module is enough. With the whole KRILIKD stack that module is [KriSUSFS](https://github.com/krilikd-factory/KriSUSFS): it disables susfs4ksu-module when it is installed.
 
 ## 3. Meta Module (if mounting modules)
 
