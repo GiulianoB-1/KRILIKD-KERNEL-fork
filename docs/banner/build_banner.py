@@ -111,7 +111,7 @@ svg{{position:absolute;inset:0}}
  <pattern id="dots" width="{f(18*S)}" height="{f(18*S)}" patternUnits="userSpaceOnUse"><circle cx="{f(9*S)}" cy="{f(9*S)}" r="{f(1.3*S)}" fill="#00f0b4" fill-opacity=".22"/></pattern>
  <radialGradient id="dotMask" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".45" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></radialGradient>
  <mask id="dm"><rect width="{W}" height="{H}" fill="url(#dotMask)"/></mask>
- <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="{f(3*S)}" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="{W}" height="{H}"><feGaussianBlur stdDeviation="{f(3*S)}" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
  <filter id="bigGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="{f(16*S)}"/></filter>
 </defs>
 <rect width="{W}" height="{H}" fill="url(#bg)"/>
