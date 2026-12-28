@@ -149,14 +149,14 @@ on:
         type: boolean
         default: true
       use_perf:
-        description: "Performance: true = reviewed patches; bore = BORE only; bore_adios = BORE plus runtime-selectable ADIOS 3.3.0; bore_adios_sched = bore_adios plus Sultan sched/fair+PELT and schedutil tuning (all experimental, android16-6.12 only); false = none"
+        description: "Performance: true = reviewed patches; bore = BORE only; bore_adios = BORE plus runtime-selectable ADIOS 3.3.0; bore_adios_fair = bore_adios plus Sultan sched/fair+PELT (experimental, android16-6.12 only); false = none"
         type: choice
         options:
           - "true"
           - "false"
           - bore
           - bore_adios
-          - bore_adios_sched
+          - bore_adios_fair
         default: bore_adios
       power_app_features:
         description: "Re-Kernel / ASB wakeup blocker / SDP 900 mA (android16-6.12; all = three, both = first two)"
@@ -677,7 +677,7 @@ jobs:
               false) F_PERF=false; F_BORE=false; F_ADIOS=false ;;
               bore)  F_PERF=true;  F_BORE=true; F_ADIOS=false ;;
               bore_adios) F_PERF=true; F_BORE=true; F_ADIOS=true ;;
-              bore_adios_sched) F_PERF=true; F_BORE=true; F_ADIOS=true; F_FAIR=true; F_SCHEDUTIL=true ;;
+              bore_adios_fair) F_PERF=true; F_BORE=true; F_ADIOS=true; F_FAIR=true; F_SCHEDUTIL=false ;;
               *) echo "Unsupported use_perf selection" >&2; exit 2 ;;
             esac
             # The dispatch default is bore_adios (the OP15 line), so another kernel version left on
