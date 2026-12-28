@@ -622,6 +622,15 @@ jobs:
         with:
           kernel_version: ${{ inputs.kernel_version }}
 
+      - name: Apply force-schedutil governor redirect (opt-in)
+        # Off by default: FORCESU is never implied by feature_set == 'All' (like EXECGATE).
+        # The reversible everyday enable is the ASB runtime governor lever; this is the hard
+        # build-time force for when vendor code keeps reverting schedutil. 6.12 only.
+        if: contains(inputs.feature_set, 'FORCESU') && inputs.version == 'android16-6.12'
+        uses: ./.github/actions/force-schedutil
+        with:
+          kernel_version: ${{ inputs.kernel_version }}
+
       - name: Inventory patches when Performance is disabled
         if: "!contains(inputs.feature_set, 'Perf')"
         shell: bash
