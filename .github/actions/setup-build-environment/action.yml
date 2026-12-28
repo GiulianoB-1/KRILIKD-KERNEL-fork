@@ -104,7 +104,7 @@ runs:
 
         PROMO_BEGIN = 'ui_print "WildKernels Telegram Channel:"'
         PROMO_END = 'ui_print "Thank you for using Wild Kernels! - TheWildJames"'
-        RULE = "  " + "-" * 34
+        RULE = "   " + "═" * 43
         # Upstream compares an unset $magisk_patched with -eq when no_magisk_check=1 and the
         # boot image has no ramdisk (flash_boot path), which busybox ash prints as
         # "ash: bad number". A string compare keeps the same branch without the error.
@@ -272,16 +272,17 @@ runs:
             end = text.index(PROMO_END, start) + len(PROMO_END)
             replacement = "\n".join([
                 f'ui_print "{RULE}"',
-                'ui_print "  [ OK ] KRILIKD TOP is installed"',
-                f'ui_print "         Kernel : {shell_text(rel)}"',
-                f'ui_print "         Build  : {shell_text(feat)}"',
-                f'ui_print "         Source : {shell_text(src)}, {shell_text(pages)} pages"',
+                'ui_print "    ✦  KRILIKD TOP — the keystone is set"',
+                f'ui_print "       Kernel : {shell_text(rel)}"',
+                f'ui_print "       Build  : {shell_text(feat)}"',
+                f'ui_print "       Source : {shell_text(src)}, {shell_text(pages)} pages"',
                 f'ui_print "{RULE}"',
-                'ui_print "  Next: reboot and check boot, Wi-Fi,"',
-                'ui_print "  calls, camera and root access."',
-                'ui_print "  Build verified only, not boot-tested"',
-                'ui_print "  on every device. Patches and pins:"',
-                'ui_print "  BuildInfo artifact."',
+                'ui_print "    ◈  Next: reboot, then check boot, Wi-Fi,"',
+                'ui_print "       calls, camera and root access."',
+                'ui_print "    ◈  Build verified, not boot-tested on every"',
+                'ui_print "       device. Patches & pins: BuildInfo artifact."',
+                f'ui_print "{RULE}"',
+                'ui_print "    ✦  KRILIKD FACTORY · packaged by krilikd"',
                 f'ui_print "{RULE}"',
             ])
             text = text[:start] + replacement + text[end:]
@@ -294,12 +295,30 @@ runs:
                     core = core.replace(old, fixed)
                 core_path.write_text(core, encoding="utf-8")
 
+            # Masonic emblem: the keystone (arch's crowning stone = "TOP"), third
+            # in the house set after the key and the eye. Built by repetition so
+            # the run block stays small; the wide glyphs land only in the file.
+            B,S = "█"," "
+            keystone = "\n".join([
+                S*10+B*30,
+                S*11+B*2+S*24+B*2,
+                S*12+B*2+S*22+B*2,
+                S*13+B*2+S*8+B*4+S*8+B*2,
+                S*14+B*2+S*7+B*4+S*7+B*2,
+                S*15+B*2+S*16+B*2,
+                S*16+B*2+S*14+B*2,
+                S*17+B*16,
+            ])
             banner_path.write_text(
                 "\n"
                 f"{RULE}\n"
-                "     K R I L I K D   //   T O P\n"
+                f"{keystone}\n"
+                "            K R I L I K D   ·   T O P\n"
+                "                 · the keystone ·\n"
                 f"{RULE}\n"
-                f"     GKI | {rel}\n"
+                f"     ⚙  GKI · {rel} · {pages} pages\n"
+                f"     ✦  KRILIKD FACTORY · packaged by krilikd\n"
+                f"{RULE}\n"
                 f"     {feat}\n"
                 f"{RULE}\n",
                 encoding="utf-8",
