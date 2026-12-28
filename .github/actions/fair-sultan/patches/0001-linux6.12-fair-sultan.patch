@@ -124,7 +124,7 @@ index d9d0316..35a7f6e 100644
 -	 * available on dst_cpu.
 -	 */
 -	if (env->idle &&
--	    (env->src_rq->cfs.h_nr_running == 1)) {
+-	    (env->src_rq->cfs.h_nr_queued == 1)) {
 -		if ((check_cpu_capacity(env->src_rq, sd)) &&
 -		    (capacity_of(env->src_cpu)*sd->imbalance_pct < capacity_of(env->dst_cpu)*100))
 -			return 1;
@@ -143,7 +143,7 @@ index d9d0316..35a7f6e 100644
 -		 * If there's a runnable CFS task and the current CPU has reduced
 -		 * capacity, kick the ILB to see if there's a better CPU to run on:
 -		 */
--		if (rq->cfs.h_nr_running >= 1 && check_cpu_capacity(rq, sd)) {
+-		if (rq->cfs.h_nr_queued >= 1 && check_cpu_capacity(rq, sd)) {
 -			flags = NOHZ_STATS_KICK | NOHZ_BALANCE_KICK;
 -			goto unlock;
 -		}
