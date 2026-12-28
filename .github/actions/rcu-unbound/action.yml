@@ -1,0 +1,21 @@
+name: 'Apply rcu grace-period unbound workqueue'
+description: 'Allocate the rcu_gp workqueue unbound on android16-6.12'
+
+inputs:
+  kernel_version:
+    description: 'Kernel version; only 6.12 is wired'
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Apply rcu-unbound atomically
+      shell: bash
+      env:
+        KERNEL_VERSION: ${{ inputs.kernel_version }}
+      run: |
+        set -euo pipefail
+        [ "$KERNEL_VERSION" = "6.12" ] || { echo "rcu-unbound is wired for 6.12 only (got $KERNEL_VERSION)" >&2; exit 1; }
+        PATCH="${{ github.action_path }}/patches/0001-linux6.12-rcu-unbound.patch"
+        echo "rcu-unbound patch sha256: $(sha256sum "$PATCH" | cut -d' ' -f1)"
+        bash "${{ github.workspace }}/.github/scripts/rcu_unbound_apply.sh" "${{ github.workspace }}/kernel/common" "$PATCH"

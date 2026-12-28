@@ -1359,7 +1359,7 @@ ui_print "Thank you for using Wild Kernels! - TheWildJames"
             self.assertIn("split_boot", script)
             self.assertIn("[ OK ] GKI check passed", script)
             self.assertIn("$ksu_supported && ui_print", script)
-            self.assertIn("Build verified only", script)
+            self.assertIn("Build verified, not boot-tested", script)
             self.assertIn("kernel.string=KRILIKD TOP | android16-6.12.69", script)
             self.assertIn("K R I L I K D", banner)
             self.assertIn("android16-6.12.69", banner)

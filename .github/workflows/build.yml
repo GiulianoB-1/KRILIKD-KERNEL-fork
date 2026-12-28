@@ -614,6 +614,31 @@ jobs:
         with:
           kernel_version: ${{ inputs.kernel_version }}
 
+      - name: Apply Sultan schedutil optimizations
+        # Governor tuning; dormant unless schedutil is the active governor (the OPLUS build
+        # boots its walt/uag governor). Opt-in SCHEDUTIL token, also on for feature_set 'All'.
+        if: (contains(inputs.feature_set, 'SCHEDUTIL') || inputs.feature_set == 'All') && inputs.version == 'android16-6.12'
+        uses: ./.github/actions/schedutil-sultan
+        with:
+          kernel_version: ${{ inputs.kernel_version }}
+
+      - name: Apply force-schedutil governor redirect (opt-in)
+        # Off by default: FORCESU is never implied by feature_set == 'All' (like EXECGATE).
+        # The reversible everyday enable is the ASB runtime governor lever; this is the hard
+        # build-time force for when vendor code keeps reverting schedutil. 6.12 only.
+        if: contains(inputs.feature_set, 'FORCESU') && inputs.version == 'android16-6.12'
+        uses: ./.github/actions/force-schedutil
+        with:
+          kernel_version: ${{ inputs.kernel_version }}
+
+      - name: Apply Sultan sched/fair and PELT optimizations
+        # Always active (not governor-gated): CFS/EAS placement + PELT half-life 32->16ms.
+        # FAIR token, also on for feature_set 'All'. 6.12 only.
+        if: (contains(inputs.feature_set, 'FAIR') || inputs.feature_set == 'All') && inputs.version == 'android16-6.12'
+        uses: ./.github/actions/fair-sultan
+        with:
+          kernel_version: ${{ inputs.kernel_version }}
+
       - name: Inventory patches when Performance is disabled
         if: "!contains(inputs.feature_set, 'Perf')"
         shell: bash
@@ -688,6 +713,23 @@ jobs:
         run: |
           echo "::warning::KRILIKD exec gate is reviewed for android14-6.1, android15-6.6 and android16-6.12 only; not integrated into ${{ inputs.version }}."
           echo "KRILIKD exec gate: not integrated into ${{ inputs.version }} (unreviewed family)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Apply kernfs small-write on-stack buffer
+        # Pure allocation-avoidance for small sysfs/procfs/cgroup writes; always on
+        # for android16-6.12 (CPH2745/SM8850). Edits only the static kernfs write path,
+        # changes no KMI symbol, and has no runtime toggle because it alters no behavior.
+        if: inputs.version == 'android16-6.12'
+        uses: ./.github/actions/kernfs-stackbuf
+        with:
+          kernel_version: ${{ inputs.kernel_version }}
+
+      - name: Apply rcu grace-period unbound workqueue
+        # Pure efficiency micro-opt; always on for android16-6.12. One-line change to
+        # kernel/rcu/tree.c, no KMI symbol change, no runtime toggle.
+        if: inputs.version == 'android16-6.12'
+        uses: ./.github/actions/rcu-unbound
+        with:
+          kernel_version: ${{ inputs.kernel_version }}
 
       - name: Apply OnePlus 15 integrity and scheduler config
         # This repository targets CPH2745/SM8850. Apply after DroidSpaces and

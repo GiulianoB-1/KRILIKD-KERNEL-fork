@@ -1,0 +1,21 @@
+name: 'Apply kernfs small-write on-stack buffer'
+description: 'Avoid kmalloc for kernfs write_iter() buffers under 64 bytes on android16-6.12'
+
+inputs:
+  kernel_version:
+    description: 'Kernel version; only 6.12 is wired'
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Apply kernfs stack-buffer atomically
+      shell: bash
+      env:
+        KERNEL_VERSION: ${{ inputs.kernel_version }}
+      run: |
+        set -euo pipefail
+        [ "$KERNEL_VERSION" = "6.12" ] || { echo "kernfs-stackbuf is wired for 6.12 only (got $KERNEL_VERSION)" >&2; exit 1; }
+        PATCH="${{ github.action_path }}/patches/0001-linux6.12-kernfs-stackbuf.patch"
+        echo "kernfs-stackbuf patch sha256: $(sha256sum "$PATCH" | cut -d' ' -f1)"
+        bash "${{ github.workspace }}/.github/scripts/kernfs_stackbuf_apply.sh" "${{ github.workspace }}/kernel/common" "$PATCH"
