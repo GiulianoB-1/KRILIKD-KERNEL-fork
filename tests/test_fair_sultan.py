@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PATCH = ROOT / ".github/actions/fair-sultan/patches/0001-linux6.12-fair-sultan.patch"
-PATCH_SHA256 = "e55979b42f0bac7e4481c24183ff5319e044aaf97a63be02ea6a085e92238e2a"
+PATCH_SHA256 = "05576e1b304836be3f50ab908394787e7e2c6bc3cf8925deeadef738feed7880"
 
 
 class FairSultan(unittest.TestCase):

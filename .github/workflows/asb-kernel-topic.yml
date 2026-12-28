@@ -28,9 +28,9 @@ on:
         required: false
         default: ''
       perf_mode:
-        description: '6.12: performance / BORE / BORE + ADIOS / none'
+        description: '6.12: performance / BORE / BORE + ADIOS / BORE + ADIOS + FAIR / none (FAIR is android16-6.12 only)'
         type: choice
-        options: ['true', bore, bore_adios, 'false']
+        options: ['true', bore, bore_adios, bore_adios_fair, 'false']
         default: bore_adios
         required: true
       power_features:

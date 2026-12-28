@@ -82,7 +82,7 @@ def feature_settings(root, family):
     cfg["compatibility_patches"] = ("none" if {"ptrace", "unicode"} <= disabled else "unicode" if "ptrace" in disabled else "ptrace" if "unicode" in disabled else "both")
     perf = os.environ.get("ASB_PERF_MODE", "bore_adios")
     power = os.environ.get("ASB_POWER_FEATURES", "all")
-    if perf not in ("true", "false", "bore", "bore_adios") or power not in ("all", "both", "rekernel", "wakeup-blocker", "sdp-900ma", "none"):
+    if perf not in ("true", "false", "bore", "bore_adios", "bore_adios_fair") or power not in ("all", "both", "rekernel", "wakeup-blocker", "sdp-900ma", "none"):
         raise ValueError("Invalid performance or power feature selection")
     cfg["use_perf"] = perf if family == "6.12.x-android16" else ("false" if perf == "false" else "true")
     cfg["power_app_features"] = power if family == "6.12.x-android16" else "none"
@@ -529,8 +529,9 @@ def publish_group():
             if compat in ("both", "ptrace"): enabled.append("Ptrace")
             if compat in ("both", "unicode"): enabled.append("Unicode")
             perf = sample.get("use_perf")
-            if perf in ("true", "bore", "bore_adios"): enabled.append("Perf/BORE" if perf != "true" else "Perf")
-            if perf == "bore_adios": enabled.append("ADIOS")
+            if perf in ("true", "bore", "bore_adios", "bore_adios_fair"): enabled.append("Perf/BORE" if perf != "true" else "Perf")
+            if perf in ("bore_adios", "bore_adios_fair"): enabled.append("ADIOS")
+            if perf == "bore_adios_fair": enabled.append("FAIR")
             power = sample.get("power_app_features", "none")
             if power in ("all", "both", "rekernel"): enabled.append("Re-Kernel")
             if power in ("all", "both", "wakeup-blocker"): enabled.append("ASB wakeup blocker")
