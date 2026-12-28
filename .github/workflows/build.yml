@@ -614,6 +614,14 @@ jobs:
         with:
           kernel_version: ${{ inputs.kernel_version }}
 
+      - name: Apply Sultan schedutil optimizations
+        # Governor tuning; dormant unless schedutil is the active governor (the OPLUS build
+        # boots its walt/uag governor). Opt-in SCHEDUTIL token, also on for feature_set 'All'.
+        if: (contains(inputs.feature_set, 'SCHEDUTIL') || inputs.feature_set == 'All') && inputs.version == 'android16-6.12'
+        uses: ./.github/actions/schedutil-sultan
+        with:
+          kernel_version: ${{ inputs.kernel_version }}
+
       - name: Inventory patches when Performance is disabled
         if: "!contains(inputs.feature_set, 'Perf')"
         shell: bash
