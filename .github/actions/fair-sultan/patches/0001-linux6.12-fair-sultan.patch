@@ -27,10 +27,10 @@ Signed-off-by: Sultan Alsawaf <sultan@kerneltoast.com>
 Signed-off-by: fatalcoder524 <11532648+fatalcoder524@users.noreply.github.com>
 
 diff --git a/kernel/sched/fair.c b/kernel/sched/fair.c
-index d9d0316..35a7f6e 100644
+index 3723601..1701ab1 100644
 --- a/kernel/sched/fair.c
 +++ b/kernel/sched/fair.c
-@@ -103,7 +103,7 @@ static unsigned int normalized_sysctl_sched_base_slice	= 750000ULL;
+@@ -104,7 +104,7 @@ static unsigned int normalized_sysctl_sched_base_slice	= 700000ULL;
   */
  unsigned int sysctl_sched_child_runs_first __read_mostly;
  
@@ -39,7 +39,7 @@ index d9d0316..35a7f6e 100644
  
  static int __init setup_sched_thermal_decay_shift(char *str)
  {
-@@ -3422,7 +3422,6 @@ static void task_numa_work(struct callback_head *work)
+@@ -3452,7 +3452,6 @@ static void task_numa_work(struct callback_head *work)
  	if (!pages)
  		return;
  
@@ -47,7 +47,7 @@ index d9d0316..35a7f6e 100644
  	if (!mmap_read_trylock(mm))
  		return;
  
-@@ -4461,7 +4460,6 @@ update_tg_cfs_util(struct cfs_rq *cfs_rq, struct sched_entity *se, struct cfs_rq
+@@ -4485,7 +4484,6 @@ update_tg_cfs_util(struct cfs_rq *cfs_rq, struct sched_entity *se, struct cfs_rq
  	 */
  	divider = get_pelt_divider(&cfs_rq->avg);
  
@@ -55,7 +55,7 @@ index d9d0316..35a7f6e 100644
  	/* Set new sched_entity's utilization */
  	se->avg.util_avg = gcfs_rq->avg.util_avg;
  	new_sum = se->avg.util_avg * divider;
-@@ -5129,7 +5127,6 @@ static inline void util_est_update(struct cfs_rq *cfs_rq,
+@@ -5146,7 +5144,6 @@ static inline void util_est_update(struct cfs_rq *cfs_rq,
  	if ((dequeued + UTIL_EST_MARGIN) < task_runnable(p))
  		goto done;
  
@@ -63,7 +63,7 @@ index d9d0316..35a7f6e 100644
  	/*
  	 * Update Task's estimated utilization
  	 *
-@@ -5854,7 +5851,6 @@ entity_tick(struct cfs_rq *cfs_rq, struct sched_entity *curr, int queued)
+@@ -5882,7 +5879,6 @@ entity_tick(struct cfs_rq *cfs_rq, struct sched_entity *curr, int queued)
  	trace_android_rvh_entity_tick(cfs_rq, curr);
  }
  
@@ -71,7 +71,7 @@ index d9d0316..35a7f6e 100644
  /**************************************************
   * CFS bandwidth control machinery
   */
-@@ -10813,17 +10809,6 @@ has_spare:
+@@ -10901,17 +10897,6 @@ has_spare:
  		break;
  	}
  
@@ -89,7 +89,7 @@ index d9d0316..35a7f6e 100644
  	return true;
  }
  
-@@ -10857,7 +10842,6 @@ static inline enum fbq_type fbq_classify_rq(struct rq *rq)
+@@ -10945,7 +10930,6 @@ static inline enum fbq_type fbq_classify_rq(struct rq *rq)
  }
  #endif /* CONFIG_NUMA_BALANCING */
  
@@ -97,7 +97,7 @@ index d9d0316..35a7f6e 100644
  struct sg_lb_stats;
  
  /*
-@@ -11074,7 +11058,6 @@ sched_balance_find_dst_group(struct sched_domain *sd, struct task_struct *p, int
+@@ -11162,7 +11146,6 @@ sched_balance_find_dst_group(struct sched_domain *sd, struct task_struct *p, int
  
  	} while (group = group->next, group != sd->groups);
  
@@ -105,7 +105,7 @@ index d9d0316..35a7f6e 100644
  	/* There is no idlest group to push tasks to */
  	if (!idlest)
  		return NULL;
-@@ -11319,7 +11302,6 @@ static inline void update_sd_lb_stats(struct lb_env *env, struct sd_lb_stats *sd
+@@ -11407,7 +11390,6 @@ static inline void update_sd_lb_stats(struct lb_env *env, struct sd_lb_stats *sd
  	if (sds->busiest)
  		sds->prefer_sibling = !!(sds->busiest->flags & SD_PREFER_SIBLING);
  
@@ -113,7 +113,15 @@ index d9d0316..35a7f6e 100644
  	if (env->sd->flags & SD_NUMA)
  		env->fbq_type = fbq_classify_group(&sds->busiest_stat);
  
-@@ -11880,19 +11862,6 @@ static int need_active_balance(struct lb_env *env)
+@@ -11960,27 +11942,12 @@ imbalanced_active_balance(struct lb_env *env)
+ 
+ static int need_active_balance(struct lb_env *env)
+ {
+-	struct sched_domain *sd = env->sd;
+-
+ 	if (asym_active_balance(env))
+ 		return 1;
+ 
  	if (imbalanced_active_balance(env))
  		return 1;
  
@@ -133,7 +141,7 @@ index d9d0316..35a7f6e 100644
  	if (env->migration_type == migrate_misfit)
  		return 1;
  
-@@ -12640,18 +12609,6 @@ static void nohz_balancer_kick(struct rq *rq)
+@@ -12732,18 +12699,6 @@ static void nohz_balancer_kick(struct rq *rq)
  
  	rcu_read_lock();
  
@@ -152,7 +160,7 @@ index d9d0316..35a7f6e 100644
  	sd = rcu_dereference(per_cpu(sd_asym_packing, cpu));
  	if (sd) {
  		/*
-@@ -12882,11 +12839,7 @@ static void _nohz_idle_balance(struct rq *this_rq, unsigned int flags)
+@@ -12974,11 +12929,7 @@ static void _nohz_idle_balance(struct rq *this_rq, unsigned int flags)
  	 */
  	smp_mb();
  
@@ -165,7 +173,7 @@ index d9d0316..35a7f6e 100644
  		if (!idle_cpu(balance_cpu))
  			continue;
  
-@@ -13874,7 +13827,6 @@ next_cpu:
+@@ -13968,7 +13919,6 @@ next_cpu:
  
  #endif /* CONFIG_FAIR_GROUP_SCHED */
  
