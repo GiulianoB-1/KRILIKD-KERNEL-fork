@@ -689,6 +689,15 @@ jobs:
           echo "::warning::KRILIKD exec gate is reviewed for android14-6.1, android15-6.6 and android16-6.12 only; not integrated into ${{ inputs.version }}."
           echo "KRILIKD exec gate: not integrated into ${{ inputs.version }} (unreviewed family)." >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Apply kernfs small-write on-stack buffer
+        # Pure allocation-avoidance for small sysfs/procfs/cgroup writes; always on
+        # for android16-6.12 (CPH2745/SM8850). Edits only the static kernfs write path,
+        # changes no KMI symbol, and has no runtime toggle because it alters no behavior.
+        if: inputs.version == 'android16-6.12'
+        uses: ./.github/actions/kernfs-stackbuf
+        with:
+          kernel_version: ${{ inputs.kernel_version }}
+
       - name: Apply OnePlus 15 integrity and scheduler config
         # This repository targets CPH2745/SM8850. Apply after DroidSpaces and
         # every other feature action: DroidSpaces requests POSIX_MQUEUE and
