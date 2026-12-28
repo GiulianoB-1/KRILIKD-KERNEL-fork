@@ -698,6 +698,14 @@ jobs:
         with:
           kernel_version: ${{ inputs.kernel_version }}
 
+      - name: Apply rcu grace-period unbound workqueue
+        # Pure efficiency micro-opt; always on for android16-6.12. One-line change to
+        # kernel/rcu/tree.c, no KMI symbol change, no runtime toggle.
+        if: inputs.version == 'android16-6.12'
+        uses: ./.github/actions/rcu-unbound
+        with:
+          kernel_version: ${{ inputs.kernel_version }}
+
       - name: Apply OnePlus 15 integrity and scheduler config
         # This repository targets CPH2745/SM8850. Apply after DroidSpaces and
         # every other feature action: DroidSpaces requests POSIX_MQUEUE and
