@@ -34,7 +34,30 @@ class RcuUnbound(unittest.TestCase):
         self.assertIn("rcu_unbound_apply.sh", action)
         build = (ROOT / ".github/workflows/build.yml").read_text()
         self.assertIn("uses: ./.github/actions/rcu-unbound", build)
-        self.assertIn("inputs.version == 'android16-6.12'", build)
+        step = build[build.index("uses: ./.github/actions/rcu-unbound") - 220:build.index("uses: ./.github/actions/rcu-unbound")]
+        for family in ("android14-6.1", "android15-6.6", "android16-6.12"):
+            self.assertIn(f"inputs.version == '{family}'", step)
+
+    def test_older_families_carry_their_own_reviewed_patch(self):
+        for version, sha in (("6.1", "9f17423c8cebac4226155ad25b055c909fcac0b7b111aae7d16c15b5afa20bb0"),
+                             ("6.6", "9888339f96838f6a65a5235c0114b0d6f687b28284bd25b7a0300ee3c83711cf")):
+            raw = PATCH.with_name(f"0001-linux{version}-rcu-unbound.patch").read_bytes()
+            self.assertEqual(hashlib.sha256(raw).hexdigest(), sha)
+            paths = {line[6:] for line in raw.decode().splitlines() if line.startswith("--- a/")}
+            self.assertEqual(paths, {"kernel/rcu/tree.c"})
+
+    def test_patch_of_another_family_is_refused(self):
+        with tempfile.TemporaryDirectory() as td:
+            tree = Path(td)
+            (tree / "kernel/rcu/tree.c").parent.mkdir(parents=True)
+            (tree / "kernel/rcu/tree.c").write_text("unchanged\n")
+            (tree / "Makefile").write_text("VERSION = 6\nPATCHLEVEL = 6\n")
+            proc = subprocess.run(
+                ["bash", str(ROOT / ".github/scripts/rcu_unbound_apply.sh"), str(tree), str(PATCH)],
+                text=True, capture_output=True, env=dict(os.environ),
+            )
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("is not for Linux 6.6", proc.stderr)
 
     def test_apply_rejects_non_612_before_touching_tree(self):
         with tempfile.TemporaryDirectory() as td:
@@ -47,7 +70,7 @@ class RcuUnbound(unittest.TestCase):
                 text=True, capture_output=True, env=dict(os.environ),
             )
             self.assertNotEqual(proc.returncode, 0)
-            self.assertIn("wired for Linux 6.12 only", proc.stderr)
+            self.assertIn("wired for Linux 6.1, 6.6 and 6.12 only", proc.stderr)
             self.assertEqual((tree / "kernel" / "rcu" / "tree.c").read_text(), "unchanged\n")
 
 

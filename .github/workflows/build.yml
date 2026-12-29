@@ -715,18 +715,18 @@ jobs:
           echo "KRILIKD exec gate: not integrated into ${{ inputs.version }} (unreviewed family)." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Apply kernfs small-write on-stack buffer
-        # Pure allocation-avoidance for small sysfs/procfs/cgroup writes; always on
-        # for android16-6.12 (CPH2745/SM8850). Edits only the static kernfs write path,
+        # Pure allocation-avoidance for small sysfs/cgroup writes; always on for the
+        # 6.1, 6.6 and 6.12 families we ship. Edits only the static kernfs write path,
         # changes no KMI symbol, and has no runtime toggle because it alters no behavior.
-        if: inputs.version == 'android16-6.12'
+        if: inputs.version == 'android14-6.1' || inputs.version == 'android15-6.6' || inputs.version == 'android16-6.12'
         uses: ./.github/actions/kernfs-stackbuf
         with:
           kernel_version: ${{ inputs.kernel_version }}
 
       - name: Apply rcu grace-period unbound workqueue
-        # Pure efficiency micro-opt; always on for android16-6.12. One-line change to
+        # Pure efficiency micro-opt; always on for the 6.1, 6.6 and 6.12 families. Edits only
         # kernel/rcu/tree.c, no KMI symbol change, no runtime toggle.
-        if: inputs.version == 'android16-6.12'
+        if: inputs.version == 'android14-6.1' || inputs.version == 'android15-6.6' || inputs.version == 'android16-6.12'
         uses: ./.github/actions/rcu-unbound
         with:
           kernel_version: ${{ inputs.kernel_version }}

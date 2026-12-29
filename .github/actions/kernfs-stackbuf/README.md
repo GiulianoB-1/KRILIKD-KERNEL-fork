@@ -19,7 +19,17 @@ Image (it is not a module and has no runtime toggle, because it alters no behavi
 avoiding a small allocation).
 
 Applied with `git apply --check` then `git apply` (fail-closed: a rejected patch aborts the
-build and leaves no partially patched tree). Always applied for android16-6.12
-(CPH2745/SM8850).
+build and leaves no partially patched tree). Always applied for android14-6.1 (AOSP and OnePlus source), android15-6.6 and android16-6.12.
 
 Host patch application and CI compilation are not physical OnePlus 15 validation.
+
+## 6.1 and 6.6
+
+The same change from the same series, tree `68c7cbdc396edf237dd27fbda653236846e931c5`:
+
+| Patch | Upstream file | SHA-256 |
+|---|---|---|
+| `0001-linux6.1-kernfs-stackbuf.patch` | `common/kernfs_stackbuf_6.1.patch` | `29b0deec5773ab3dd9fc5a67d7bc0290aff77f225c4756ac3e0f621a882be227` |
+| `0001-linux6.6-kernfs-stackbuf.patch` | `common/kernfs_stackbuf_6.6.patch` | `814e1723705de0600bee67dea3258740ceb7ce59d699f3aa9f8dc144b6f20885` |
+
+Checked with `git apply --check` on the released sources: AOSP 6.1.157 and 6.6.118, and the OnePlus sm8650 6.1.157 tree.
