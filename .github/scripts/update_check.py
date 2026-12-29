@@ -28,7 +28,7 @@ MAX_LOG = 25
 # with whichever feature defaults main.yml happens to have today.
 FEATURE_ORDER = (
     "SUSFS", "NoMount", "BBG", "NET", "DS", "NTSync", "Ptrace", "Unicode",
-    "BPF", "Perf", "BORE", "ADIOS", "VPN", "USB", "RK", "AWL", "SDP900", "EXECGATE",
+    "BPF", "Perf", "BORE", "ADIOS", "FAIR", "VPN", "USB", "RK", "AWL", "SDP900", "EXECGATE",
 )
 FEATURE_INPUTS = {
     "SUSFS": "use_susfs", "NoMount": "use_nomount", "BBG": "use_bbg",
@@ -58,6 +58,8 @@ def dispatch_inputs_for_feature_set(value: str) -> tuple[str, dict[str, str]]:
         raise ValueError("BORE requires Perf in feature_set; refusing to invent a scheduler composition")
     if "ADIOS" in enabled and "BORE" not in enabled:
         raise ValueError("ADIOS is currently composed with BORE; refusing an unreviewed standalone composition")
+    if "FAIR" in enabled and "ADIOS" not in enabled:
+        raise ValueError("FAIR is currently composed with BORE+ADIOS; refusing an unreviewed standalone composition")
     canonical = "+".join(name for name in FEATURE_ORDER if name in enabled)
     inputs = {arg: ("true" if name in enabled else "false")
               for name, arg in FEATURE_INPUTS.items()}
@@ -67,7 +69,8 @@ def dispatch_inputs_for_feature_set(value: str) -> tuple[str, dict[str, str]]:
     if "EXECGATE" in enabled:
         # main.yml carries the opt-in exec gate as a suffix of this choice (25-input limit).
         inputs["compatibility_patches"] += "+exec-gate"
-    inputs["use_perf"] = ("bore_adios" if "ADIOS" in enabled else "bore") if "BORE" in enabled else ("true" if "Perf" in enabled else "false")
+    inputs["use_perf"] = ((("bore_adios_fair" if "FAIR" in enabled else "bore_adios") if "ADIOS" in enabled else "bore") if "BORE" in enabled
+                          else ("true" if "Perf" in enabled else "false"))
     inputs["power_app_features"] = POWER_INPUTS[tuple(name in enabled for name in ("RK", "AWL", "SDP900"))]
     return canonical, inputs
 

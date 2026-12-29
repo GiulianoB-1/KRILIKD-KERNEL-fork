@@ -184,14 +184,15 @@ class UpdateCheckFeatureInheritanceTest(unittest.TestCase):
         self.assertNotIn("EXECGATE", kg_all[key]["feature_set"].split("+"))
         self.assertEqual(json.dumps(kg_all, sort_keys=True), before)
 
-    def test_live_known_good_keeps_bore_adios_and_is_not_rewritten(self):
+    def test_live_known_good_keeps_bore_adios_fair_and_is_not_rewritten(self):
         kg_all = json.loads((ROOT / ".github/known-good.json").read_text())
         before = json.dumps(kg_all, sort_keys=True)
         key, candidate, inputs = update_check.select_automatic_candidate_composition(kg_all)
         self.assertEqual(key, "android16-6.12-2026-03/KernelSU-Next")
         self.assertIn("BORE", candidate.split("+"))
         self.assertIn("ADIOS", candidate.split("+"))
-        self.assertEqual(inputs["use_perf"], "bore_adios")
+        self.assertIn("FAIR", candidate.split("+"))
+        self.assertEqual(inputs["use_perf"], "bore_adios_fair")
         # The live entry came from a build without the gate; the candidate still carries it.
         self.assertTrue(inputs["compatibility_patches"].endswith("+exec-gate"))
         self.assertEqual(json.dumps(kg_all, sort_keys=True), before)
