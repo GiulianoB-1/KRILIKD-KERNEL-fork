@@ -25,7 +25,7 @@ GKI kernels for **OnePlus**, built with **KernelSU-Next**, **SUSFS** and the **K
 
 **New** since [krilikd-2026.12.29](https://github.com/krilikd-factory/KRILIKD-kernel/releases/tag/krilikd-2026.12.29) (the full list with commits is in the table below):
 
-- **The `su` call is handled more safely (KernelSU-Next `33778`, SUSFS `b98fcee`).** The path of the program is now replaced only after root has really been granted: before, a refused request already carried the replaced path. The root log entry is written in both cases, and an empty argument list no longer reaches the log code.
+- **The `su` call is handled more safely (KernelSU-Next `33778` and the matching SUSFS).** The path of the program is now replaced only after root has really been granted: before, a refused request already carried the replaced path. The root log entry is written in both cases, and an empty argument list no longer reaches the log code.
 - **The manager** opens the WebUI of modules in a reworked way (upstream). Install the manager from this release.
 - **NoMount `v2.4.1`, build 902 (`06869b2`)**, up from 900: the lock and the switch are set up when NoMount starts, and kernels without some file attribute fields are supported. Install the NoMount module from this release together with the kernel.
 - **6.6 and 6.1 get two small optimizations the 6.12 kernels already have** (Ace 6, OnePlus 12, 13R, Ace 5): writes under 64 bytes to sysfs and cgroup files no longer allocate memory, and RCU grace-period workers are not tied to one CPU. No setting, no change for vendor modules. The gain is small and has not been measured on a phone.
@@ -109,7 +109,7 @@ GKI-ядра для **OnePlus** с **KernelSU-Next**, **SUSFS** и **KRILIKD exe
 
 **Новое** по сравнению с [krilikd-2026.12.29](https://github.com/krilikd-factory/KRILIKD-kernel/releases/tag/krilikd-2026.12.29) (полный список с коммитами — в таблице ниже):
 
-- **Вызов `su` обрабатывается аккуратнее (KernelSU-Next `33778`, SUSFS `b98fcee`).** Путь программы теперь подменяется только после того, как root действительно выдан: раньше при отказе он уже был подменён. Запись в журнал root делается в обоих случаях, а пустой список аргументов больше не попадает в код журнала.
+- **Вызов `su` обрабатывается аккуратнее (KernelSU-Next `33778` и SUSFS).** Путь программы теперь подменяется только после того, как root действительно выдан: раньше при отказе он уже был подменён. Запись в журнал root делается в обоих случаях, а пустой список аргументов больше не попадает в код журнала.
 - **Менеджер** иначе открывает WebUI модулей (переработано в upstream). Ставьте менеджер из этого релиза.
 - **NoMount `v2.4.1`, сборка 902 (`06869b2`)**, была 900: блокировка и переключатель создаются при запуске NoMount, поддержаны ядра без части полей атрибутов файла. Модуль NoMount ставьте из этого же релиза вместе с ядром.
 - **Ядра 6.6 и 6.1 получили две мелкие оптимизации, которые уже есть в 6.12** (Ace 6, OnePlus 12, 13R, Ace 5): записи короче 64 байт в файлы sysfs и cgroup больше не выделяют память, а рабочие потоки RCU не привязаны к одному ядру процессора. Настроек нет, для вендорных модулей ничего не меняется. Выигрыш небольшой, на телефоне не измерялся.
