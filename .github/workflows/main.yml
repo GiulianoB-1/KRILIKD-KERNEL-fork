@@ -686,6 +686,14 @@ jobs:
               echo "::warning::use_perf=${{ inputs.use_perf }} is wired for Kernel Version 6.12.x-android16 only (selected: ${{ inputs.kernel_build_version }}); building with use_perf=true"
               F_BORE=false; F_ADIOS=false; F_FAIR=false; F_SCHEDUTIL=false
             fi
+            # FAIR (Sultan sched/fair + PELT) is rebased onto android16-6.12 sublevel 69
+            # (os_patch_level 2026-03). It does not apply to other 6.12 sublevels such as
+            # 2025-09 / 6.12.38, where the fair.c context differs; keep BORE+ADIOS there and
+            # drop only FAIR so those builds still get the rest of the perf set.
+            if [ "$F_FAIR" = "true" ] && [ "${{ inputs.os_patch_level }}" != "2026-03" ]; then
+              echo "::notice::FAIR applies to android16-6.12 sublevel 69 (os_patch_level 2026-03) only; os_patch_level=${{ inputs.os_patch_level }} builds with BORE+ADIOS, no FAIR"
+              F_FAIR=false; F_SCHEDUTIL=false
+            fi
             F_VPN="${{ inputs.use_vpnhide }}";    F_USB="${{ inputs.use_usb_arsenal }}"
             case "${{ inputs.power_app_features }}" in
               all)            F_RK=true;  F_AWL=true;  F_SDP=true ;;
