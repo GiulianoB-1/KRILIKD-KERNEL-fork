@@ -6,6 +6,124 @@
 Newest first. Each entry links to its full release notes (English and Russian) and to the
 GitHub release with the files and the "What changed since the previous release" section.
 
+## ⚛️ KRILIKD Kernel KSUN 33778 · krilikd-2026.12.30
+
+**The `su` fix in KernelSU-Next, small optimizations on 6.6 and 6.1.**
+
+- **OnePlus 15 / 15R**: `6.12.69-android16` (2026-03), **+ FAIR**
+- **OnePlus 15R / Ace 6T**: `6.12.38-android16` (2025-09), BORE + ADIOS
+- **Ace 6**: `6.6.118-android15` (2026-01)
+- **OnePlus 12**: `6.1.157-android14` (2025-12), AOSP GKI
+- **OnePlus 12**: `6.1.157-android14` (2025-12), **OnePlus source** (13R branch, same board)
+- **OnePlus 13R**: `6.1.157-android14` (2025-12), OnePlus source
+- **OnePlus Ace 5**: `6.1.157-android14` (2025-12), OnePlus source (13R branch)
+- **OnePlus 15R — No Root**: `6.12.69-android16` (2026-03), no root, **+ FAIR**
+
+[Full notes](docs/releases/krilikd-2026.12.30.md) · [Release](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/tag/krilikd-2026.12.30)
+
+## ⚛️ KRILIKD Kernel KSUN 33777 · krilikd-2026.12.29
+
+**The FAIR scheduler on the OnePlus 15.**
+
+- **OnePlus 15 / 15R**: `6.12.69-android16` (2026-03), **+ FAIR**
+- **OnePlus 15R / Ace 6T**: `6.12.38-android16` (2025-09), BORE + ADIOS
+- **Ace 6**: `6.6.118-android15` (2026-01)
+- **OnePlus 12**: `6.1.157-android14` (2025-12), AOSP GKI
+- **OnePlus 12**: `6.1.157-android14` (2025-12), **OnePlus source** (13R branch, same board)
+- **OnePlus 13R**: `6.1.157-android14` (2025-12), OnePlus source
+- **OnePlus Ace 5**: `6.1.157-android14` (2025-12), OnePlus source (13R branch)
+- **OnePlus 15R — No Root**: `6.12.69-android16` (2026-03), no root, **+ FAIR**
+
+[Full notes](docs/releases/krilikd-2026.12.29.md) · [Release](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/tag/krilikd-2026.12.29)
+
+## ⚛️ KRILIKD Kernel KSUN 33768 · krilikd-2026.12.24.1
+
+**Newer NoMount from its development branch.**
+
+- **OnePlus 15 / 15R**: `6.12.69-android16` (2026-03)
+- **OnePlus 15R / Ace 6T**: `6.12.38-android16` (2025-09)
+- **Ace 6**: `6.6.118-android15` (2026-01)
+- **OnePlus 12**: `6.1.157-android14` (2025-12), AOSP GKI
+- **OnePlus 12**: `6.1.157-android14` (2025-12), **OnePlus source** (13R branch, same board)
+- **OnePlus 13R**: `6.1.157-android14` (2025-12), OnePlus source
+- **OnePlus Ace 5**: `6.1.157-android14` (2025-12), OnePlus source (13R branch)
+- **OnePlus 15R — No Root**: `6.12.69-android16` (2026-03), no root
+
+[Full notes](docs/releases/krilikd-2026.12.24.1.md) · [Release](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/tag/krilikd-2026.12.24.1)
+
+## ⚛️ KRILIKD Kernel KSUN 33768 · krilikd-2026.12.24
+
+**Less wasted work on the way to sleep; KernelSU-Next 33768.**
+
+- **OnePlus 15 / 15R**: `6.12.69-android16` (2026-03)
+- **OnePlus 15R / Ace 6T**: `6.12.38-android16` (2025-09)
+- **Ace 6**: `6.6.118-android15` (2026-01)
+- **OnePlus 12**: `6.1.157-android14` (2025-12), AOSP GKI
+- **OnePlus 12**: `6.1.157-android14` (2025-12), **OnePlus source** (13R branch, same board)
+- **OnePlus 13R**: `6.1.157-android14` (2025-12), OnePlus source
+- **OnePlus Ace 5**: `6.1.157-android14` (2025-12), OnePlus source (13R branch)
+- **OnePlus 15R — No Root**: `6.12.69-android16` (2026-03), no root
+
+[Full notes](docs/releases/krilikd-2026.12.24.md) · [Release](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/tag/krilikd-2026.12.24)
+
+## ⚛️ KRILIKD Kernel KSUN 33767 · krilikd-2026.12.18.1
+
+**A second OnePlus 12 kernel, from OnePlus sources; KernelSU-Next 33767.**
+
+- **OnePlus 15 / 15R**: `6.12.69-android16` (2026-03)
+- **OnePlus 15R / Ace 6T**: `6.12.38-android16` (2025-09)
+- **Ace 6**: `6.6.118-android15` (2026-01)
+- **OnePlus 12**: `6.1.157-android14` (2025-12), AOSP GKI
+- **OnePlus 12**: `6.1.157-android14` (2025-12), **OnePlus source** (13R branch, same board)
+- **OnePlus 13R**: `6.1.157-android14` (2025-12), OnePlus source
+- **OnePlus Ace 5**: `6.1.157-android14` (2025-12), OnePlus source (13R branch)
+- **OnePlus 15R — No Root**: `6.12.69-android16` (2026-03), no root
+
+[Full notes](docs/releases/krilikd-2026.12.18.1.md) · [Release](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/tag/krilikd-2026.12.18.1)
+
+## ⚛️ KRILIKD Kernel KSUN 33766 · krilikd-2026.12.18
+
+**NoMount v2.4.0, KernelSU-Next 33766, faster flashing.**
+
+- **OnePlus 15 / 15R**: `6.12.69-android16` (2026-03)
+- **OnePlus 15R / Ace 6T**: `6.12.38-android16` (2025-09)
+- **Ace 6**: `6.6.118-android15` (2026-01)
+- **OnePlus 12**: `6.1.157-android14` (2025-12)
+- **OnePlus 13R**: `6.1.157-android14` (2025-12), OnePlus source
+- **OnePlus Ace 5**: `6.1.157-android14` (2025-12), OnePlus source (13R branch)
+- **OnePlus 15R — No Root**: `6.12.69-android16` (2026-03), no root
+
+[Full notes](docs/releases/krilikd-2026.12.18.md) · [Release](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/tag/krilikd-2026.12.18)
+
+## ⚛️ KRILIKD Kernel KSUN 33765 · krilikd-2026.12.15
+
+**KernelSU-Next 33765, a new Ace 5 kernel and a boot fix for 13R.**
+
+- **OnePlus 15 / 15R**: `6.12.69-android16` (2026-03)
+- **OnePlus 15R / Ace 6T**: `6.12.38-android16` (2025-09)
+- **Ace 6**: `6.6.118-android15` (2026-01)
+- **OnePlus 12**: `6.1.157-android14` (2025-12)
+- **OnePlus 13R**: `6.1.157-android14` (2025-12), OnePlus source
+- **OnePlus Ace 5** · new: `6.1.157-android14` (2025-12), OnePlus source (13R branch)
+- **OnePlus 15R — No Root**: `6.12.69-android16` (2026-03), no root
+
+[Full notes](docs/releases/krilikd-2026.12.15.md) · [Release](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/tag/krilikd-2026.12.15)
+
+## ⚛️ KRILIKD Kernel KSUN 33764 · krilikd-2026.12.14
+
+**Fresh rebuild on KernelSU-Next 33764, DroidSpaces v7.5.0 and new GKI sources.**
+
+**New:** a maintenance rebuild of all six kernels. The KernelSU-Next version code stays **33764** and the feature set is the same as in [krilikd-2026.12.13](https://github.com/krilikd-factory/KRILIKD-kernel/releases/tag/krilikd-2026.12.13); the changes come from upstream (the full list with commits is in the table below).
+
+- **OnePlus 15 / 15R**: `6.12.69-android16` (2026-03)
+- **OnePlus 15R / Ace 6T**: `6.12.38-android16` (2025-09)
+- **Ace 6**: `6.6.118-android15` (2026-01)
+- **OnePlus 12**: `6.1.157-android14` (2025-12)
+- **OnePlus 13R**: `6.1.157-android14` (2025-12), OnePlus source
+- **OnePlus 15R — No Root**: `6.12.69-android16` (2026-03), no root
+
+[Full notes](docs/releases/krilikd-2026.12.14.md) · [Release](https://github.com/krilikd-factory/KRILIKD-KERNEL/releases/tag/krilikd-2026.12.14)
+
 ## ⚛️ KRILIKD Kernel KSUN 33764 · krilikd-2026.12.13
 
 **KernelSU-Next 33764 with built-in SUSFS v2.4.0 support.**
