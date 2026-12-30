@@ -1,4 +1,4 @@
-name: OP15 Phase 6b - restore OEM regulator export
+name: OP15 Phase 6c - private stub regulator initcall
 on:
   push:
     branches: [op15-6.18-lab]
