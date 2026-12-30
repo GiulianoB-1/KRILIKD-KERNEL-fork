@@ -9,7 +9,7 @@ PIN=d56830f69fa7cdda22716d65c8a7c89848938cf2
 BASE="https://raw.githubusercontent.com/OnePlusOSS/android_kernel_oneplus_sm8850/$PIN"
 mkdir -p "$PKG" "$OUT"
 cd "$KERNEL"
-printf '%s\n' 'Offline Phase 6b: restore OEM regulator export and retry dependent probes. No flash.' > "$OUT/phase6-status.txt"
+printf '%s\n' 'Offline Phase 6c: retain OEM regulator export; port private initcall. No flash.' > "$OUT/phase6-status.txt"
 fetch() {
   local path="$1" sha="$2" dest="$3"
   mkdir -p "$PKG/$(dirname "$dest")"
@@ -106,6 +106,31 @@ p.write_text(patched)
 )))
 PY
 printf '%s\n' 'Phase 6b: restore stock standby export using Canoe config; no stub, no CRC bypass. Review OEM procfs registration/cleanup and trace/list lifetime before device testing.' > "$OUT/phase6b-notes.txt"
+# Phase 6c: actual vendor init function is private to this source file.
+# Preserve the registered initcall; no compiler-warning suppression.
+python3 - "$PKG/stub-regulator.c" "$OUT/phase6c-stub-regulator.patch" <<'PY'
+import difflib
+import re
+import sys
+from pathlib import Path
+
+p, evidence = map(Path, sys.argv[1:])
+original = p.read_text()
+old = "int __init regulator_stub_init(void)\n{"
+new = "static int __init regulator_stub_init(void)\n{"
+assert original.count(old) == 1 and new not in original
+assert len(re.findall(r"\bregulator_stub_init\b", original)) == 2
+assert "postcore_initcall(regulator_stub_init);" in original
+assert "EXPORT_SYMBOL(regulator_stub_init)" not in original
+assert "EXPORT_SYMBOL_GPL(regulator_stub_init)" not in original
+patched = original.replace(old, new, 1)
+p.write_text(patched)
+evidence.write_text("".join(difflib.unified_diff(
+    original.splitlines(keepends=True), patched.splitlines(keepends=True),
+    fromfile="a/drivers/regulator/stub-regulator.c",
+    tofile="b/drivers/regulator/stub-regulator.c",
+)))
+PY
 cat > "$PKG/gdsc_regulator.Kconfig" <<'EOF'
 config QCOM_GDSC_REGULATOR
 	tristate "GDSC regulator driver"
@@ -440,6 +465,6 @@ PY
 cmp "$OUT/Module.symvers" "$KERNEL/bazel-bin/common/kernel_aarch64/Module.symvers"
 cat "$OUT/phase6-results.tsv"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-  { echo '### OP15 Phase 6b: dependent driver probes (offline only)'; echo '~~~'; cat "$OUT/phase6-results.tsv"; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
+  { echo '### OP15 Phase 6c: dependent driver probes (offline only)'; echo '~~~'; cat "$OUT/phase6-results.tsv"; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
 fi
 exit "$failed"
