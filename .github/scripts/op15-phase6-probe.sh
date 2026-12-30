@@ -9,7 +9,7 @@ PIN=d56830f69fa7cdda22716d65c8a7c89848938cf2
 BASE="https://raw.githubusercontent.com/OnePlusOSS/android_kernel_oneplus_sm8850/$PIN"
 mkdir -p "$PKG" "$OUT"
 cd "$KERNEL"
-printf '%s\n' 'Offline Phase 6: regulator, PMIC and UFS PHY dependencies. No flash.' > "$OUT/phase6-status.txt"
+printf '%s\n' 'Offline Phase 6b: restore OEM regulator export and retry dependent probes. No flash.' > "$OUT/phase6-status.txt"
 fetch() {
   local path="$1" sha="$2" dest="$3"
   mkdir -p "$PKG/$(dirname "$dest")"
@@ -57,9 +57,55 @@ config REGULATOR_DEBUG_CONTROL
 	tristate "Regulator debug control support"
 	depends on DEBUG_FS
 EOF
-cat > "$PKG/debug_regulator.defconfig" <<'EOF'
-CONFIG_REGULATOR_DEBUG_CONTROL=m
-EOF
+# Phase 6b: restore the real exported standby list using the pinned Canoe config.
+fetch Kconfig.oplus d58574028126d78de34d08a74942c113a65fa850 proof/Kconfig.oplus
+fetch configs/canoe_perf.bzl b91fdaf7dffdda53ead6ee3ed6c48958803c7e96 proof/canoe_perf.bzl
+cp "$PKG/proof/Kconfig.oplus" "$OUT/phase6b-Kconfig.oplus"
+cp "$PKG/proof/canoe_perf.bzl" "$OUT/phase6b-canoe_perf.bzl"
+python3 - "$PKG" "$OUT" <<'PY'
+import difflib
+import re
+import sys
+from pathlib import Path
+
+pkg, out = map(Path, sys.argv[1:])
+kconfig = (pkg / "proof/Kconfig.oplus").read_text()
+perf = (pkg / "proof/canoe_perf.bzl").read_text()
+names = ("OPLUS_POWERINFO_STANDBY_DEBUG", "OPLUS_FEATURE_STANDBY_NETLINK_REGULATOR")
+with (pkg / "debug_regulator.Kconfig").open("a") as f:
+    for name in names:
+        block = re.search(r"(?ms)^config " + name + r"\n.*?(?=^config |\Z)", kconfig)
+        assert block and re.search(r"(?m)^\s+bool\s", block.group())
+        assert re.search(r'(?m)^\s*"CONFIG_' + name + r'":\s*"y",\s*$', perf)
+        f.write("\n" + block.group().rstrip() + "\n")
+(pkg / "debug_regulator.defconfig").write_text(
+    "CONFIG_REGULATOR_DEBUG_CONTROL=m\n" + "".join(f"CONFIG_{n}=y\n" for n in names)
+)
+# Explicit matching prototype and seq_file declarations for newly enabled branches.
+# Keep non-exported, same-translation-unit helpers file-local.
+p = pkg / "debug-regulator.c"
+original = p.read_text()
+patched = original
+edits = (
+    ("#include <linux/proc_fs.h>\n", "#include <linux/proc_fs.h>\n#include <linux/seq_file.h>\n"),
+    ("struct list_head *get_suspend_regulator_list(void)\n{", "struct list_head *get_suspend_regulator_list(void);\nstruct list_head *get_suspend_regulator_list(void)\n{"),
+    ("\nvoid reinit_suspend_enabled_regulators(void)\n", "\nstatic void reinit_suspend_enabled_regulators(void)\n"),
+    ("\nstruct proc_dir_entry *regulator_proc;\n", "\nstatic struct proc_dir_entry *regulator_proc;\n"),
+)
+for old, new in edits:
+    assert patched.count(old) == 1, old
+    patched = patched.replace(old, new, 1)
+assert original.count("reinit_suspend_enabled_regulators(") == 2
+assert "EXPORT_SYMBOL(get_suspend_regulator_list);" in patched
+assert "EXPORT_SYMBOL(reinit_suspend_enabled_regulators)" not in original
+assert "EXPORT_SYMBOL(regulator_proc)" not in original
+p.write_text(patched)
+(out / "phase6b-debug-regulator.patch").write_text("".join(difflib.unified_diff(
+    original.splitlines(keepends=True), patched.splitlines(keepends=True),
+    fromfile="a/drivers/regulator/debug-regulator.c", tofile="b/drivers/regulator/debug-regulator.c",
+)))
+PY
+printf '%s\n' 'Phase 6b: restore stock standby export using Canoe config; no stub, no CRC bypass. Review OEM procfs registration/cleanup and trace/list lifetime before device testing.' > "$OUT/phase6b-notes.txt"
 cat > "$PKG/gdsc_regulator.Kconfig" <<'EOF'
 config QCOM_GDSC_REGULATOR
 	tristate "GDSC regulator driver"
@@ -394,6 +440,6 @@ PY
 cmp "$OUT/Module.symvers" "$KERNEL/bazel-bin/common/kernel_aarch64/Module.symvers"
 cat "$OUT/phase6-results.tsv"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-  { echo '### OP15 Phase 6: dependent driver probes (offline only)'; echo '~~~'; cat "$OUT/phase6-results.tsv"; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
+  { echo '### OP15 Phase 6b: dependent driver probes (offline only)'; echo '~~~'; cat "$OUT/phase6-results.tsv"; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
 fi
 exit "$failed"
