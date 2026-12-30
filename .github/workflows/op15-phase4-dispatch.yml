@@ -1,4 +1,4 @@
-name: OP15 Phase 5b - repair header and config blockers
+name: OP15 Phase 6 - dependent regulator PMIC and UFS PHY probes
 on:
   push:
     branches: [op15-6.18-lab]
