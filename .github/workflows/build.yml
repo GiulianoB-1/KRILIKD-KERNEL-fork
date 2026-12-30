@@ -879,7 +879,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      # Phase 4 is an offline driver rebuild experiment, scoped to this lab
+      # Phase 5 is an offline driver rebuild experiment, scoped to this lab
       # branch. Compile failures are diagnostic, and prevent packaging this run.
       - name: OP15 6.18 vendor module compile probes (offline)
         if: success() && github.ref_name == 'op15-6.18-lab' && inputs.version == 'android17-6.18' && inputs.page_size == '4k' && !inputs.allow_version_mismatch
@@ -890,7 +890,7 @@ jobs:
         if: always() && github.ref_name == 'op15-6.18-lab' && inputs.version == 'android17-6.18'
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ steps.extract.outputs.file_name }}-OP15-Phase4-OFFLINE
+          name: ${{ steps.extract.outputs.file_name }}-OP15-Phase5-OFFLINE
           path: op15-vendor-probe/
           if-no-files-found: warn
           retention-days: 30
