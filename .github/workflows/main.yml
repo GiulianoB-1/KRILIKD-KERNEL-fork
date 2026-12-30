@@ -34,12 +34,12 @@ on:
           - 6.6.x-android15
           - 6.12.x-android16
           - 6.18.x-android17
-        default: 6.12.x-android16
+        default: 6.18.x-android17
       os_patch_level:
         description: "Patch date (YYYY-MM), kernel sublevel, lts, or All (no filter)"
         required: true
         type: string
-        default: "2026-03"
+        default: "2026-09"
       page_size:
         description: "ARM64 page size. 16k requires explicitly selecting Kernel Version 6.1.x-android14, 6.6.x-android15 or 6.12.x-android16 (All is rejected)"
         type: choice
@@ -72,7 +72,7 @@ on:
           - latest
           - latest-nomount-stable
           - verified
-        default: latest
+        default: verified
       root_flavor:
         description: "Root Flavor"
         type: choice
@@ -89,27 +89,27 @@ on:
       use_susfs:
         description: "SUSFS"
         type: boolean
-        default: true
+        default: false
       use_nomount:
         description: "NoMount"
         type: boolean
-        default: true
+        default: false
       use_bbg:
         description: "Baseband Guard"
         type: boolean
-        default: true
+        default: false
       use_net:
         description: "Networking"
         type: boolean
-        default: true
+        default: false
       use_ds:
         description: "DroidSpaces"
         type: boolean
-        default: true
+        default: false
       use_ntsync:
         description: "NTSync"
         type: boolean
-        default: true
+        default: false
       compatibility_patches:
         description: "Compatibility patches: both, ptrace only, unicode only, or none; +exec-gate adds the opt-in KriZygisk exec gate (6.1/6.6/6.12)"
         type: choice
@@ -122,11 +122,11 @@ on:
           - ptrace+exec-gate
           - unicode+exec-gate
           - none+exec-gate
-        default: both+exec-gate
+        default: none
       use_bpf:
         description: "BPF Stack (BTF + eBPF + FUSE-BPF)"
         type: boolean
-        default: true
+        default: false
       kernel_source:
         description: "Kernel source: auto = use a suitable OnePlus source (OnePlus 15, or the phone named in oneplus_branch) or fall back to AOSP with a recorded reason; aosp = Google common; oneplus = require suitable OnePlusOSS source (fail closed)"
         type: choice
@@ -143,11 +143,11 @@ on:
       use_vpnhide:
         description: "VPN Hide built into the kernel (CONFIG_VPNHIDE) + companion module"
         type: boolean
-        default: true
+        default: false
       use_usb_arsenal:
         description: "USB Arsenal kernel side (ISO/DVD mass-storage mode; HID/NCM are already in stock GKI)"
         type: boolean
-        default: true
+        default: false
       use_perf:
         description: "Performance: true = reviewed patches; bore = BORE only; bore_adios = BORE plus runtime-selectable ADIOS 3.3.0; bore_adios_fair = bore_adios plus Sultan sched/fair+PELT (experimental, android16-6.12 only); false = none"
         type: choice
@@ -157,7 +157,7 @@ on:
           - bore
           - bore_adios
           - bore_adios_fair
-        default: bore_adios
+        default: "false"
       power_app_features:
         description: "Re-Kernel / ASB wakeup blocker / SDP 900 mA (android16-6.12; all = three, both = first two)"
         type: choice
@@ -168,7 +168,7 @@ on:
           - wakeup-blocker
           - sdp-900ma
           - none
-        default: all
+        default: none
       test_release_notes:
         description: "Render release notes preview only (skip all builds + release)"
         type: boolean
