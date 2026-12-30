@@ -1,4 +1,4 @@
-name: OP15 Phase 6c - private stub regulator initcall
+name: OP15 Phase 7a - shared memory and Gunyah transport
 on:
   push:
     branches: [op15-6.18-lab]
