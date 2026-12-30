@@ -32,6 +32,27 @@ fetch drivers/dma-buf/heaps/deferred-free-helper.c af348df9d5154315f1744b899218b
 fetch drivers/dma-buf/heaps/deferred-free-helper.h 11940328ce3f14500c684bc1d97696f6af2b6c6d
 fetch drivers/mailbox/qcom-ipcc.c 8a106eccad5eda305c704bda118c48216067d577
 
+# Linux 6.18 has a void platform_driver.remove callback; remove_new was
+# the transitional alias. Preserve the original blob verification above,
+# apply only the confirmed API rename, and archive the exact source diff.
+cp "$PKG/qcom-ipcc.c" "$OUT/qcom-ipcc.original.c"
+python3 - "$PKG/qcom-ipcc.c" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+s = p.read_text()
+old = ".remove_new = qcom_ipcc_remove,"
+new = ".remove = qcom_ipcc_remove,"
+assert s.count(old) == 1 and s.count(new) == 0
+assert "static void qcom_ipcc_remove(struct platform_device *pdev)" in s
+p.write_text(s.replace(old, new, 1))
+PY
+diff_rc=0
+diff -u --label a/drivers/mailbox/qcom-ipcc.c --label b/drivers/mailbox/qcom-ipcc.c \
+  "$OUT/qcom-ipcc.original.c" "$PKG/qcom-ipcc.c" > "$OUT/qcom-ipcc-6.18.patch" || diff_rc=$?
+test "$diff_rc" = 1
+sha256sum "$PKG/qcom-ipcc.c" > "$OUT/qcom-ipcc-patched.sha256"
+
 # A control proves that external module compilation itself works.
 cat > "$PKG/probe-control.c" <<'EOF'
 // SPDX-License-Identifier: GPL-2.0-only
