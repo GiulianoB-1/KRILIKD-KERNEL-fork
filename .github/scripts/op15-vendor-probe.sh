@@ -311,13 +311,19 @@ for entry in control:probe-control reboot_reason:qcom-reboot-reason deferred_fre
   printf '%s\t%s\t%s\n' "$target" "$rc" "$abi_rc" | tee -a "$OUT/results.tsv"
   if [[ "$rc" != 0 || "$abi_rc" != 0 ]]; then failed=1; fi
 done
+# Phase 6 retains the full Phase 5b regression and adds dependent modules.
+if [[ "$failed" == 0 ]]; then
+  bash "$ROOT/.github/scripts/op15-phase6-probe.sh" || failed=1
+else
+  printf "%s\n" "Phase 6 blocked by Phase 5b regression." > "$OUT/phase6-status.txt"
+fi
 # Check the kernel symbol version table was not changed during external builds.
 cmp "$OUT/Module.symvers" "$KERNEL/bazel-bin/common/kernel_aarch64/Module.symvers"
 (cd "$OUT" && find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
 cat "$OUT/results.tsv"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
   {
-    echo '### OP15 Phase 5b: 6.18 offline vendor probes'
+    echo '### OP15 Phase 5b regression: 6.18 offline vendor probes'
     echo 'Source, compiler and symbol versions only. NOT permission to boot or flash.'
     echo '~~~'
     cat "$OUT/results.tsv"
