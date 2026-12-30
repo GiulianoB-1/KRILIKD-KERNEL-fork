@@ -1,0 +1,45 @@
+name: OP15 Phase 4 - launch lab build
+on:
+  push:
+    branches: [op15-6.18-lab]
+    paths:
+      - '.github/workflows/op15-phase4-dispatch.yml'
+permissions:
+  actions: write
+  contents: read
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dispatch the existing CI workflow with the lab settings
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh workflow run main.yml --repo "$GITHUB_REPOSITORY" --ref op15-6.18-lab \
+            -f release_type=CI \
+            -f kernel_build_version=6.18.x-android17 \
+            -f os_patch_level=2026-09 \
+            -f page_size=4k \
+            -f brand_name=KRILIKD \
+            -f keep_kmi=true \
+            -f patch_channel=stable \
+            -f commit_mode=verified \
+            -f kernel_source=aosp \
+            -f root_flavor=KernelSU-Next \
+            -f allow_version_mismatch=false \
+            -f use_susfs=false \
+            -f use_nomount=false \
+            -f use_bbg=false \
+            -f use_net=false \
+            -f use_ds=false \
+            -f use_ntsync=false \
+            -f compatibility_patches=none \
+            -f use_bpf=false \
+            -f use_vpnhide=false \
+            -f use_usb_arsenal=false \
+            -f use_perf=false \
+            -f power_app_features=none \
+            -f test_release_notes=false
