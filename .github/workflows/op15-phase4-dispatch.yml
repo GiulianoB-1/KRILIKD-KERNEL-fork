@@ -1,4 +1,4 @@
-name: OP15 Phase 4 - launch lab build
+name: OP15 Phase 4b - launch IPCC API port build
 on:
   push:
     branches: [op15-6.18-lab]
