@@ -845,6 +845,40 @@ jobs:
           feature_set: ${{ inputs.feature_set }}
           allow_version_mismatch: ${{ inputs.allow_version_mismatch }}
 
+      # OP15 6.18 lab: save kernel ABI evidence without changing the kernel or
+      # bypassing module checks. A successful build is not a device boot claim.
+      - name: Collect OP15 6.18 ABI evidence
+        if: always() && inputs.version == 'android17-6.18'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p op15-abi-evidence
+          for dir in kernel/bazel-bin/common/kernel_aarch64 /home/runner/out /home/runner/out/dist; do
+            for name in vmlinux.symvers Module.symvers System.map modules.order modules.builtin; do
+              if [ -s "$dir/$name" ] && [ ! -e "op15-abi-evidence/$name" ]; then
+                cp -L "$dir/$name" "op15-abi-evidence/$name"
+                printf '%s\n' "$dir/$name" >> op15-abi-evidence/origins.txt
+              fi
+            done
+          done
+          if [ -s kernel-final.config ]; then
+            cp kernel-final.config op15-abi-evidence/
+          fi
+          if [ ! -s op15-abi-evidence/vmlinux.symvers ] && [ ! -s op15-abi-evidence/Module.symvers ]; then
+            echo "::warning::No kernel symbol version table collected. Device compatibility review remains blocked."
+          fi
+          echo "LAB ONLY: not validated for flashing or booting on CPH2749." > op15-abi-evidence/STATUS.txt
+          (cd op15-abi-evidence && sha256sum ./* > SHA256SUMS)
+
+      - name: Upload OP15 6.18 ABI evidence
+        if: always() && inputs.version == 'android17-6.18'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.extract.outputs.file_name }}-OP15-ABI
+          path: op15-abi-evidence/
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Generate ASB kernel capability report
         if: success()
         shell: bash
