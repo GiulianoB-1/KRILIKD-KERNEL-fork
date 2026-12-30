@@ -890,7 +890,7 @@ jobs:
         if: always() && github.ref_name == 'op15-6.18-lab' && inputs.version == 'android17-6.18'
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ steps.extract.outputs.file_name }}-OP15-Phase5-OFFLINE
+          name: ${{ steps.extract.outputs.file_name }}-OP15-Phase6-OFFLINE
           path: op15-vendor-probe/
           if-no-files-found: warn
           retention-days: 30
