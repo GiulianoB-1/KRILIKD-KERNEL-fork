@@ -93,6 +93,69 @@ PY
 port_remove drivers/rtc/rtc-pm8xxx.c pm8xxx_remove
 port_remove drivers/crypto/qcom-rng.c qcom_rng_remove
 
+# Phase 5b: use the actual 6.18 internal headers (never the 6.12 copies).
+# Explicit DDK srcs bring these files into the sandbox. Also prove they match
+# the working kernel tree, in case an applied patch changed them.
+for h in drivers/hwspinlock/hwspinlock_internal.h drivers/interconnect/internal.h; do
+  mkdir -p "$PKG/$(dirname "$h")"
+  git -C common show "$KERNEL_SOURCE_COMMIT:$h" > "$PKG/$h"
+  cmp "$PKG/$h" "$KERNEL/common/$h"
+  printf '%s\t%s\n' "$(git hash-object "$PKG/$h")" "$h" >> "$OUT/6.18-private-header-blobs.tsv"
+done
+
+# These OEM functions already have real definitions in the pinned drivers.
+# Add matching prototypes, not stub implementations or disabled diagnostics.
+cat > "$PKG/op15_vendor_decls.h" <<'EOF'
+// SPDX-License-Identifier: GPL-2.0-only
+#ifndef OP15_VENDOR_DECLS_H
+#define OP15_VENDOR_DECLS_H
+#include <linux/types.h>
+struct icc_provider;
+bool cmd_db_is_standalone(void);
+int qcom_sdei_shared_reset(void);
+int cpu_logical_to_phys(int cpu);
+int qcom_icc_debug_register(struct icc_provider *provider);
+int qcom_icc_debug_unregister(struct icc_provider *provider);
+#endif
+EOF
+cp "$PKG/op15_vendor_decls.h" "$OUT/"
+python3 - "$PKG" "$OUT" <<'PY'
+from pathlib import Path
+import difflib
+import sys
+
+pkg, out = map(Path, sys.argv[1:3])
+edits = {
+    "cmd-db.c": ("#include <soc/qcom/cmd-db.h>", ["bool cmd_db_is_standalone(void)"]),
+    "qcom_sdei.c": ("#include <uapi/linux/psci.h>", ["int qcom_sdei_shared_reset(void)"]),
+    "cpu_phys_log_map.c": ("#include <linux/of.h>", ["int cpu_logical_to_phys(int cpu)"]),
+    "icc-debug.c": ('#include "drivers/interconnect/internal.h"', [
+        "int qcom_icc_debug_register(struct icc_provider *provider)",
+        "int qcom_icc_debug_unregister(struct icc_provider *provider)",
+    ]),
+}
+for name, (anchor, signatures) in edits.items():
+    p = pkg / name
+    original = p.read_text()
+    assert original.count(anchor) == 1
+    for signature in signatures:
+        assert original.count(signature) == 1, (name, signature)
+    patched = original.replace(anchor, anchor + '\n#include "op15_vendor_decls.h"', 1)
+    p.write_text(patched)
+    diff = "".join(difflib.unified_diff(
+        original.splitlines(keepends=True), patched.splitlines(keepends=True),
+        fromfile="a/" + name, tofile="b/" + name,
+    ))
+    (out / (name + ".phase5b.patch")).write_text(diff)
+PY
+
+# Command DB exists in the common Kconfig but is disabled in the GKI config.
+# Enable it as a module ONLY in the DDK target's isolated config. The real
+# kernel build and its Module.symvers must remain unchanged.
+grep -qx '# CONFIG_QCOM_COMMAND_DB is not set' "$ROOT/kernel-final.config"
+printf '%s\n' 'CONFIG_QCOM_COMMAND_DB=m' > "$PKG/cmd_db.defconfig"
+cp "$PKG/cmd_db.defconfig" "$OUT/"
+
 # A control proves that external module compilation itself works.
 cat > "$PKG/probe-control.c" <<'EOF'
 // SPDX-License-Identifier: GPL-2.0-only
@@ -137,14 +200,15 @@ ddk_module(
 
 ddk_module(
     name = "cmd_db",
-    srcs = ["cmd-db.c"],
+    srcs = ["cmd-db.c", "op15_vendor_decls.h"],
+    defconfig = "cmd_db.defconfig",
     out = "cmd-db.ko",
     kernel_build = "//common:kernel_aarch64",
 )
 
 ddk_module(
     name = "hwspinlock",
-    srcs = ["qcom_hwspinlock.c"],
+    srcs = ["qcom_hwspinlock.c", "drivers/hwspinlock/hwspinlock_internal.h"],
     out = "qcom_hwspinlock.ko",
     kernel_build = "//common:kernel_aarch64",
 )
@@ -158,14 +222,14 @@ ddk_module(
 
 ddk_module(
     name = "icc_debug",
-    srcs = ["icc-debug.c"],
+    srcs = ["icc-debug.c", "drivers/interconnect/internal.h", "op15_vendor_decls.h"],
     out = "icc-debug.ko",
     kernel_build = "//common:kernel_aarch64",
 )
 
 ddk_module(
     name = "sdei",
-    srcs = ["qcom_sdei.c"],
+    srcs = ["qcom_sdei.c", "op15_vendor_decls.h"],
     out = "qcom_sdei.ko",
     kernel_build = "//common:kernel_aarch64",
 )
@@ -207,7 +271,7 @@ ddk_module(
 
 ddk_module(
     name = "cpu_phys_map",
-    srcs = ["cpu_phys_log_map.c"],
+    srcs = ["cpu_phys_log_map.c", "op15_vendor_decls.h"],
     out = "cpu_phys_log_map.ko",
     kernel_build = "//common:kernel_aarch64",
 )
@@ -253,7 +317,7 @@ cmp "$OUT/Module.symvers" "$KERNEL/bazel-bin/common/kernel_aarch64/Module.symver
 cat "$OUT/results.tsv"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
   {
-    echo '### OP15 Phase 5: 6.18 offline vendor probes'
+    echo '### OP15 Phase 5b: 6.18 offline vendor probes'
     echo 'Source, compiler and symbol versions only. NOT permission to boot or flash.'
     echo '~~~'
     cat "$OUT/results.tsv"
