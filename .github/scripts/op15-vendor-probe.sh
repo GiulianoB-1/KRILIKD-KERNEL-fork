@@ -53,6 +53,46 @@ diff -u --label a/drivers/mailbox/qcom-ipcc.c --label b/drivers/mailbox/qcom-ipc
 test "$diff_rc" = 1
 sha256sum "$PKG/qcom-ipcc.c" > "$OUT/qcom-ipcc-patched.sha256"
 
+# Phase 5 independent vendor driver batch.
+fetch drivers/soc/qcom/cmd-db.c ce6f603901b5b177a3e964a1bf47054f82a002f2
+fetch drivers/hwspinlock/qcom_hwspinlock.c 0d36e3f32ebfb88b9b930bd97cf90fdb3121a73a
+fetch drivers/interconnect/icc-clk.c f788db15cd76a9917984c17629b3dacfa1ca8d4a
+fetch drivers/interconnect/qcom/icc-debug.c a4bd46bb2f7102746d11c9615f5e3e632aca59d2
+fetch drivers/soc/qcom/qcom_sdei.c 15646529ab5eae54fbf76d9a1c53ef781c274daa
+fetch drivers/soc/qcom/qcom_cpucp.c 0295df7cccbad6ff4a63c6657103deabcd885b57
+fetch drivers/soc/qcom/qcom_dynamic_ramoops.c 5ed8764c399e6baa40385bcc076bbad95381032f
+fetch drivers/rtc/rtc-pm8xxx.c 75aef224291dc84d75af7bd529b47f22fa97fef3
+fetch drivers/crypto/qcom-rng.c 09419e79e34c6bf7f3a507f64c3970cb4d25a2c1
+fetch drivers/clk/clk-scmi.c d86a02563f6c8c329a820748dd0966ba2bc0992e
+fetch drivers/soc/qcom/cpu_phys_log_map.c 8fc0841bea3483fa48003c2221fa849367891e57
+fetch drivers/nvmem/qcom-spmi-sdam.c 9aa8f42faa4c93532cf8c70ea992a4fbb005d006
+
+# Phase 5: repeat the already-verified 6.18 platform callback rename only
+# on two other drivers that use the identical void callback signature.
+port_remove() {
+  local path="$1" callback="$2" name diff_rc=0
+  name="$(basename "$path")"
+  cp "$PKG/$name" "$OUT/$name.original.c"
+  python3 - "$PKG/$name" "$callback" <<'PY'
+from pathlib import Path
+import re
+import sys
+p = Path(sys.argv[1])
+callback = sys.argv[2]
+s = p.read_text()
+assert f"static void {callback}(struct platform_device *pdev)" in s
+pattern = r"\.remove_new(?=\s*=\s*" + re.escape(callback) + r"\s*,)"
+s, count = re.subn(pattern, ".remove", s)
+assert count == 1
+p.write_text(s)
+PY
+  diff -u --label "a/$path" --label "b/$path" "$OUT/$name.original.c" "$PKG/$name" > "$OUT/$name-6.18.patch" || diff_rc=$?
+  test "$diff_rc" = 1
+  sha256sum "$PKG/$name" >> "$OUT/phase5-patched.sha256"
+}
+port_remove drivers/rtc/rtc-pm8xxx.c pm8xxx_remove
+port_remove drivers/crypto/qcom-rng.c qcom_rng_remove
+
 # A control proves that external module compilation itself works.
 cat > "$PKG/probe-control.c" <<'EOF'
 // SPDX-License-Identifier: GPL-2.0-only
@@ -94,12 +134,96 @@ ddk_module(
     out = "qcom-ipcc.ko",
     kernel_build = "//common:kernel_aarch64",
 )
+
+ddk_module(
+    name = "cmd_db",
+    srcs = ["cmd-db.c"],
+    out = "cmd-db.ko",
+    kernel_build = "//common:kernel_aarch64",
+)
+
+ddk_module(
+    name = "hwspinlock",
+    srcs = ["qcom_hwspinlock.c"],
+    out = "qcom_hwspinlock.ko",
+    kernel_build = "//common:kernel_aarch64",
+)
+
+ddk_module(
+    name = "icc_clk",
+    srcs = ["icc-clk.c"],
+    out = "icc-clk.ko",
+    kernel_build = "//common:kernel_aarch64",
+)
+
+ddk_module(
+    name = "icc_debug",
+    srcs = ["icc-debug.c"],
+    out = "icc-debug.ko",
+    kernel_build = "//common:kernel_aarch64",
+)
+
+ddk_module(
+    name = "sdei",
+    srcs = ["qcom_sdei.c"],
+    out = "qcom_sdei.ko",
+    kernel_build = "//common:kernel_aarch64",
+)
+
+ddk_module(
+    name = "cpucp",
+    srcs = ["qcom_cpucp.c"],
+    out = "qcom_cpucp.ko",
+    kernel_build = "//common:kernel_aarch64",
+)
+
+ddk_module(
+    name = "ramoops",
+    srcs = ["qcom_dynamic_ramoops.c"],
+    out = "qcom_dynamic_ramoops.ko",
+    kernel_build = "//common:kernel_aarch64",
+)
+
+ddk_module(
+    name = "rtc",
+    srcs = ["rtc-pm8xxx.c"],
+    out = "rtc-pm8xxx.ko",
+    kernel_build = "//common:kernel_aarch64",
+)
+
+ddk_module(
+    name = "rng",
+    srcs = ["qcom-rng.c"],
+    out = "qcom-rng.ko",
+    kernel_build = "//common:kernel_aarch64",
+)
+
+ddk_module(
+    name = "scmi_clk",
+    srcs = ["clk-scmi.c"],
+    out = "clk-scmi.ko",
+    kernel_build = "//common:kernel_aarch64",
+)
+
+ddk_module(
+    name = "cpu_phys_map",
+    srcs = ["cpu_phys_log_map.c"],
+    out = "cpu_phys_log_map.ko",
+    kernel_build = "//common:kernel_aarch64",
+)
+
+ddk_module(
+    name = "nvmem_sdam",
+    srcs = ["qcom-spmi-sdam.c"],
+    out = "nvmem_qcom-spmi-sdam.ko",
+    kernel_build = "//common:kernel_aarch64",
+)
 EOF
 cp "$PKG/BUILD.bazel" "$OUT/"
 cp "$PKG/probe-control.c" "$OUT/"
 printf 'target\tbuild_rc\tabi_rc\n' > "$OUT/results.tsv"
 failed=0
-for entry in control:probe-control reboot_reason:qcom-reboot-reason deferred_free:deferred-free-helper ipcc:qcom-ipcc; do
+for entry in control:probe-control reboot_reason:qcom-reboot-reason deferred_free:deferred-free-helper ipcc:qcom-ipcc cmd_db:cmd-db hwspinlock:qcom_hwspinlock icc_clk:icc-clk icc_debug:icc-debug sdei:qcom_sdei cpucp:qcom_cpucp ramoops:qcom_dynamic_ramoops rtc:rtc-pm8xxx rng:qcom-rng scmi_clk:clk-scmi cpu_phys_map:cpu_phys_log_map nvmem_sdam:nvmem_qcom-spmi-sdam; do
   target="$(echo "$entry" | cut -d: -f1)"
   mod="$(echo "$entry" | cut -d: -f2)"
   rc=0
@@ -107,9 +231,12 @@ for entry in control:probe-control reboot_reason:qcom-reboot-reason deferred_fre
   tools/bazel build --config=fast --disk_cache=/home/runner/.cache/bazel \
     --verbose_failures "//op15_vendor_probe:$target" 2>&1 | tee "$OUT/$target-build.log" || rc=$?
   if [[ "$rc" == 0 ]]; then
-    ko="$(find -L bazel-bin/op15_vendor_probe -type f -name "$mod.ko" -print -quit || true)"
+    ko="bazel-bin/op15_vendor_probe/$target/$mod.ko"
     if [[ -n "$ko" && -s "$ko" ]]; then
       cp "$ko" "$OUT/$mod.ko"
+      # Retain each newly built export/CRC table for the later dependency graph.
+      exports="bazel-bin/op15_vendor_probe/$target/${target}_Module.symvers"
+      if [[ -f "$exports" ]]; then cp "$exports" "$OUT/$target-exports.symvers"; fi
       abi_rc=0
       python3 "$ROOT/.github/scripts/op15-probe-abi.py" "$OUT/$mod.ko" "$OUT/Module.symvers" \
         > "$OUT/$target-abi.json" 2> "$OUT/$target-abi.stderr" || abi_rc=$?
@@ -126,7 +253,7 @@ cmp "$OUT/Module.symvers" "$KERNEL/bazel-bin/common/kernel_aarch64/Module.symver
 cat "$OUT/results.tsv"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
   {
-    echo '### OP15 6.18 offline vendor probes'
+    echo '### OP15 Phase 5: 6.18 offline vendor probes'
     echo 'Source, compiler and symbol versions only. NOT permission to boot or flash.'
     echo '~~~'
     cat "$OUT/results.tsv"
