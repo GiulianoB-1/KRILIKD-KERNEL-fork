@@ -6,7 +6,9 @@ import struct
 import sys
 from pathlib import Path
 
-p, symvers_file = map(Path, sys.argv[1:3])
+p = Path(sys.argv[1])
+symvers_files = [Path(path) for path in sys.argv[2:]]
+assert symvers_files, "at least the exact kernel Module.symvers is required"
 data = p.read_bytes()
 assert data[:7] == b"\x7fELF\x02\x01\x01"
 assert struct.unpack_from("<HH", data, 16) == (1, 183), "not ARM64 REL ELF"
@@ -51,10 +53,11 @@ if crcs or names:
         add(name.decode(), struct.unpack_from("<I", crcs, 4 * i)[0])
 
 candidate = {}
-for line in symvers_file.read_text().splitlines():
-    crc, name, provider, *_ = line.split()
-    assert name not in candidate
-    candidate[name] = (int(crc, 16), provider)
+for symvers_file in symvers_files:
+    for line in symvers_file.read_text().splitlines():
+        crc, name, provider, *_ = line.split()
+        assert name not in candidate, f"ambiguous export: {name} in {symvers_file}"
+        candidate[name] = (int(crc, 16), provider)
 
 refs = []
 for name, crc in sorted(imports.items()):
@@ -94,6 +97,7 @@ print(json.dumps({
     "vermagic": vermagic,
     "depends": info.get("depends", ""),
     "versioned_imports": len(imports),
+    "symbol_tables": [str(f) for f in symvers_files],
     "unversioned_strong": unversioned,
     "all_candidate_crc_checks_pass": ok,
     "refs": refs,
