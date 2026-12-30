@@ -1,4 +1,4 @@
-name: OP15 Phase 4b - launch IPCC API port build
+name: OP15 Phase 5 - launch expanded vendor batch
 on:
   push:
     branches: [op15-6.18-lab]
