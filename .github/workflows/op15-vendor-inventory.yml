@@ -1,0 +1,99 @@
+name: OP15 Phase 3 - vendor source inventory
+on:
+  push:
+    branches:
+      - op15-6.18-lab
+    paths:
+      - '.github/workflows/op15-vendor-inventory.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Pin and enumerate official SM8850 repositories
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p sources inventory
+          printf 'component\trepository\tcommit\ttracked_paths\tdescriptors\n' > inventory/source-pins.tsv
+          cat > /tmp/op15-sparse-patterns <<'PATTERNS'
+          **/Makefile
+          **/Makefile.*
+          **/Kbuild
+          **/Kbuild.*
+          **/Kconfig
+          **/Kconfig.*
+          **/BUILD
+          **/BUILD.bazel
+          **/*.bzl
+          **/*.mk
+          **/*defconfig*
+          **/*modules*.list
+          **/*modules*.txt
+          **/modules.load*
+          **/*module*.xml
+          PATTERNS
+          ref=oneplus/sm8850_b_16.0.0_oneplus_15
+          while read -r component repo pin; do
+            url="https://github.com/OnePlusOSS/$repo.git"
+            git -c protocol.version=2 clone --no-checkout --filter=blob:none \
+              --depth 1 --branch "$ref" "$url" "sources/$component"
+            if [ "$(git -C "sources/$component" rev-parse HEAD)" != "$pin" ]; then
+              git -C "sources/$component" fetch --depth 1 --filter=blob:none origin "$pin"
+            fi
+            git -C "sources/$component" sparse-checkout set --no-cone --stdin < /tmp/op15-sparse-patterns
+            git -C "sources/$component" checkout --detach "$pin"
+            test "$(git -C "sources/$component" rev-parse HEAD)" = "$pin"
+            git -C "sources/$component" ls-tree -r --name-only "$pin" > "inventory/$component-paths.txt"
+            git -C "sources/$component" log -1 --format=fuller "$pin" > "inventory/$component-commit.txt"
+            python3 - "$component" "$repo" "$pin" <<'PY'
+          import pathlib, re, sys, tarfile
+          component, repo, pin = sys.argv[1:]
+          root = pathlib.Path("sources") / component
+          paths = pathlib.Path(f"inventory/{component}-paths.txt").read_text().splitlines()
+          descriptors = []
+          for rel in paths:
+              p = root / rel
+              n = p.name
+              selected = (
+                  n in ("Makefile", "Kbuild", "Kconfig", "BUILD", "BUILD.bazel")
+                  or n.startswith(("Makefile.", "Kbuild.", "Kconfig.", "modules.load"))
+                  or p.suffix in (".bzl", ".mk")
+                  or "defconfig" in n
+                  or ("module" in n and p.suffix in (".list", ".txt", ".xml"))
+              )
+              if selected and p.is_file() and not p.is_symlink():
+                  descriptors.append((rel, p))
+          if not descriptors:
+              raise SystemExit(f"no descriptors extracted for {component}")
+          with tarfile.open(f"inventory/{component}-build-descriptors.tar.gz", "w:gz") as tar:
+              for rel, p in descriptors:
+                  tar.add(p, arcname=rel, recursive=False)
+          with open(f"inventory/{component}-explicit-ko-references.tsv", "w") as f:
+              f.write("ko_name\tfile\tline\n")
+              for rel, p in descriptors:
+                  for number, line in enumerate(p.read_text(errors="replace").splitlines(), 1):
+                      for name in sorted(set(re.findall(r"[\w.+-]+\.ko\b", line))):
+                          f.write(f"{name}\t{rel}\t{number}\n")
+          with open("inventory/source-pins.tsv", "a") as f:
+              f.write(f"{component}\tOnePlusOSS/{repo}\t{pin}\t{len(paths)}\t{len(descriptors)}\n")
+          print(f"{component}: {len(paths)} tracked paths; {len(descriptors)} build descriptors")
+          PY
+          done <<'REPOS'
+          common android_kernel_common_oneplus_sm8850 4f5102fdbc811bcc0fd952daaa584db66d40c725
+          soc android_kernel_oneplus_sm8850 d56830f69fa7cdda22716d65c8a7c89848938cf2
+          modules android_kernel_modules_and_devicetree_oneplus_sm8850 4c03af1d6d462b9573a7a9f85b983c6bae49497a
+          REPOS
+          cat inventory/source-pins.tsv
+          echo "Source inventory only; no kernel compilation or device compatibility claim." > inventory/STATUS.txt
+      - name: Preserve source inventory
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: op15-sm8850-source-inventory
+          path: inventory/
+          if-no-files-found: error
+          retention-days: 30
