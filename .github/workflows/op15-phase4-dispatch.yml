@@ -1,4 +1,4 @@
-name: OP15 Phase 8a - Gunyah Resource Manager and VM dependencies
+name: OP15 Phase 8b - Resource Manager exported API declaration
 on:
   push:
     branches: [op15-6.18-lab]
