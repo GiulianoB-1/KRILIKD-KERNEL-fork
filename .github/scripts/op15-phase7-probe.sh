@@ -126,6 +126,26 @@ edit("gh_msgq.c", [
 ])
 PY
 printf '%s\n' 'Phase 7b: explicit OEM SMEM wire-format and SoC IDs; add exact prototype for exported package type; private helpers static. Do not load; review firmware record bounds and hypervisor compatibility before runtime.' > "$OUT/phase7b-notes.txt"
+# Phase 8b: declare the real exported memory-append API in the OEM header.
+# The source implementing it and the original header are blob-pinned.
+python3 - "$PKG" "$OUT" <<'PY'
+import difflib, sys
+from pathlib import Path
+pkg, out = map(Path, sys.argv[1:])
+p = pkg / "include/linux/gunyah/gh_rm_drv.h"
+old = p.read_text()
+anchor = "int gh_rm_mem_release(gh_memparcel_handle_t handle, u8 flags);"
+assert old.count(anchor) == 1
+assert "gh_rm_mem_append(" not in old
+assert old.index("struct gh_sgl_entry {") < old.index(anchor)
+assert old.index("#if IS_ENABLED(CONFIG_GH_RM_DRV)") < old.index(anchor)
+decl = "int gh_rm_mem_append(gh_memparcel_handle_t handle, u8 flags,\n\t\tstruct gh_sgl_entry *sgl_entries, u32 n_sgl_entries);"
+new = old.replace(anchor, anchor + "\n" + decl, 1)
+p.write_text(new)
+(out / "phase8b-gh_rm_drv.h.patch").write_text("".join(difflib.unified_diff(
+    old.splitlines(keepends=True), new.splitlines(keepends=True),
+    fromfile="a/include/linux/gunyah/gh_rm_drv.h", tofile="b/include/linux/gunyah/gh_rm_drv.h")))
+PY
 # The isolated DDK configuration preserves the pinned Canoe vendor features.
 # No legacy private core header overlays, forced symbols, or core config edits.
 cat > "$PKG/debug_symbol.Kconfig" <<'EOF'
