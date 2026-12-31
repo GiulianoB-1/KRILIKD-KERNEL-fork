@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 7a: dependency-aware vendor DDK probes. Offline only; never load or flash.
+# Phase 7b: dependency-aware vendor DDK probes. Offline only; never load or flash.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 KERNEL="$ROOT/kernel"
@@ -9,7 +9,7 @@ PIN=d56830f69fa7cdda22716d65c8a7c89848938cf2
 BASE="https://raw.githubusercontent.com/OnePlusOSS/android_kernel_oneplus_sm8850/$PIN"
 mkdir -p "$PKG" "$OUT"
 cd "$KERNEL"
-printf '%s\n' 'Offline Phase 7a: SMEM, SoC info, Gunyah transport, IOMMU logging. No flash.' > "$OUT/phase7-status.txt"
+printf '%s\n' 'Offline Phase 7b: SMEM, SoC info, Gunyah transport, IOMMU logging. No flash.' > "$OUT/phase7-status.txt"
 fetch() {
   local path="$1" sha="$2" dest="$3"
   mkdir -p "$PKG/$(dirname "$dest")"
@@ -70,6 +70,62 @@ if re.search(r'\bvoid\s*\(\*remove\)\s*\(', header.read_text()) and '(*remove_ne
         p.write_text(new)
         (out / ('phase7-'+name+'.patch')).write_text(''.join(difflib.unified_diff(old.splitlines(keepends=True),new.splitlines(keepends=True),fromfile='a/'+name,tofile='b/'+name)))
 PY
+# Phase 7b: the OEM SoC-info record is a firmware wire format. Select the
+# exact pinned vendor record and ID table locally in the two consumers.
+# Do not overlay or change any common kernel headers. Keep normal compiler checks.
+python3 - "$PKG" "$OUT" <<'PY'
+import difflib, re, sys
+from pathlib import Path
+pkg, out = map(Path, sys.argv[1:])
+def edit(name, edits):
+    p = pkg / name
+    old = p.read_text()
+    new = old
+    for before, after in edits:
+        assert new.count(before) == 1, (name, before)
+        new = new.replace(before, after, 1)
+    p.write_text(new)
+    (out / ("phase7b-" + name.replace("/", "_") + ".patch")).write_text("".join(difflib.unified_diff(
+        old.splitlines(keepends=True), new.splitlines(keepends=True),
+        fromfile="a/" + name, tofile="b/" + name)))
+wire = "#include <linux/soc/qcom/socinfo.h>\n"
+local_wire = '#include "include/linux/soc/qcom/socinfo.h"\n'
+ids = "#include <dt-bindings/arm/qcom,ids.h>\n"
+local_ids = '#include "include/dt-bindings/arm/qcom,ids.h"\n'
+# Move the explicit local firmware layout ahead of other includes so a shared
+# include guard cannot silently select the common-tree version instead.
+edit("smem.c", [
+    (wire, ""),
+    ("#include <linux/hwspinlock.h>\n", local_wire + "#include <linux/hwspinlock.h>\n"),
+])
+soc = (pkg / "socinfo.c").read_text()
+assert len(re.findall(r"\bsocinfo_enumerate_partinfo_details\b", soc)) == 2
+assert not re.search(r"EXPORT_SYMBOL(?:_GPL)?\(socinfo_enumerate_partinfo_details\)", soc)
+edit("socinfo.c", [
+    (wire, ""),
+    (ids, ""),
+    ("#include <linux/debugfs.h>\n", local_wire + local_ids + "#include <linux/debugfs.h>\n"),
+    ("#include <soc/qcom/socinfo.h>\n", '#include "include/soc/qcom/socinfo.h"\n'),
+    ("void socinfo_enumerate_partinfo_details(void)\n", "static void socinfo_enumerate_partinfo_details(void)\n"),
+])
+# This real GPL-exported function is present in stock; add its matching
+# declaration to the module-local vendor public interface.
+assert "EXPORT_SYMBOL_GPL(socinfo_get_package_type);" in soc
+assert "uint32_t socinfo_get_package_type(void)\n{" in soc
+edit("include/soc/qcom/socinfo.h", [
+    ("uint32_t socinfo_get_id(void);\n", "uint32_t socinfo_get_id(void);\nuint32_t socinfo_get_package_type(void);\n")
+])
+# gh_msgq_alloc_entry is defined and called only within the message-queue
+# translation unit. Its type and body are unchanged.
+msg = (pkg / "gh_msgq.c").read_text()
+assert len(re.findall(r"\bgh_msgq_alloc_entry\b", msg)) == 3
+assert not re.search(r"EXPORT_SYMBOL(?:_GPL)?\(gh_msgq_alloc_entry\)", msg)
+edit("gh_msgq.c", [
+    ("struct gh_msgq_cap_table *gh_msgq_alloc_entry(int label)\n",
+     "static struct gh_msgq_cap_table *gh_msgq_alloc_entry(int label)\n"),
+])
+PY
+printf '%s\n' 'Phase 7b: explicit OEM SMEM wire-format and SoC IDs; add exact prototype for exported package type; private helpers static. Do not load; review firmware record bounds and hypervisor compatibility before runtime.' > "$OUT/phase7b-notes.txt"
 # The isolated DDK configuration preserves the pinned Canoe vendor features.
 # No legacy private core header overlays, forced symbols, or core config edits.
 cat > "$PKG/debug_symbol.Kconfig" <<'EOF'
@@ -389,6 +445,6 @@ PY
 cmp "$OUT/Module.symvers" "$KERNEL/bazel-bin/common/kernel_aarch64/Module.symvers"
 cat "$OUT/phase7-results.tsv"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-  { echo '### OP15 Phase 7a: shared-memory, SoC, Gunyah transport and IOMMU diagnostics (offline only)'; echo '~~~'; cat "$OUT/phase7-results.tsv"; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
+  { echo '### OP15 Phase 7b: shared-memory, SoC, Gunyah transport and IOMMU diagnostics (offline only)'; echo '~~~'; cat "$OUT/phase7-results.tsv"; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
 fi
 exit "$failed"
