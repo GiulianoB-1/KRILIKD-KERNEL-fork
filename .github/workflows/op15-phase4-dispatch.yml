@@ -1,4 +1,4 @@
-name: OP15 Phase 7b - vendor SoC info layout and message queue
+name: OP15 Phase 8a - Gunyah Resource Manager and VM dependencies
 on:
   push:
     branches: [op15-6.18-lab]
