@@ -323,6 +323,12 @@ if [[ "$failed" == 0 ]]; then
 else
   printf "%s\n" "Phase 7a blocked by a prior regression." > "$OUT/phase7-status.txt"
 fi
+# Phase 8a: provider dependencies from all preceding validated probes.
+if [[ "$failed" == 0 ]]; then
+  bash "$ROOT/.github/scripts/op15-phase8-probe.sh" || failed=1
+else
+  printf "%s\n" "Phase 8a blocked by a prior regression." > "$OUT/phase8-status.txt"
+fi
 # Check the kernel symbol version table was not changed during external builds.
 cmp "$OUT/Module.symvers" "$KERNEL/bazel-bin/common/kernel_aarch64/Module.symvers"
 (cd "$OUT" && find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
