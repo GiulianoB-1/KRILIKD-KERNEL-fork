@@ -1,4 +1,4 @@
-name: OP15 Phase 7a - shared memory and Gunyah transport
+name: OP15 Phase 7b - vendor SoC info layout and message queue
 on:
   push:
     branches: [op15-6.18-lab]
