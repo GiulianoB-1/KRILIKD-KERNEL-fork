@@ -190,6 +190,8 @@ EOF
 cat > "$PKG/BUILD.bazel" <<'EOF'
 load("//build/kernel/kleaf:kernel.bzl", "ddk_module")
 
+package(default_visibility = ["//op15_phase8:__pkg__"])
+
 ddk_module(
     name = "debug_symbol",
     srcs = ["debug_symbol.c","debug_symbol.h","drivers/android/debug_kinfo.h"],
