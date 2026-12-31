@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 8a: dependency-aware vendor DDK probes. Offline only; never load or flash.
+# Phase 8b: dependency-aware vendor DDK probes. Offline only; never load or flash.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 KERNEL="$ROOT/kernel"
@@ -9,7 +9,7 @@ PIN=d56830f69fa7cdda22716d65c8a7c89848938cf2
 BASE="https://raw.githubusercontent.com/OnePlusOSS/android_kernel_oneplus_sm8850/$PIN"
 mkdir -p "$PKG" "$OUT"
 cd "$KERNEL"
-printf '%s\n' 'Offline Phase 8a: Gunyah Resource Manager and dependent driver probes. No flash.' > "$OUT/phase8-status.txt"
+printf '%s\n' 'Offline Phase 8b: Gunyah Resource Manager and dependent driver probes. No flash.' > "$OUT/phase8-status.txt"
 fetch() {
   local path="$1" sha="$2" dest="$3"
   mkdir -p "$PKG/$(dirname "$dest")"
@@ -78,6 +78,14 @@ edit("gh_rm_iface.c", [
 edit("gh_rm_trace.h", [
     ("#include <trace/define_trace.h>", "#undef TRACE_INCLUDE_PATH\n#define TRACE_INCLUDE_PATH .\n#undef TRACE_INCLUDE_FILE\n#define TRACE_INCLUDE_FILE gh_rm_trace\n#include <trace/define_trace.h>")
 ])
+# Verify the declaration introduced in the phase 7 vendor header matches the
+# real provider's function exactly; do not convert an exported API to static.
+iface = (pkg / "gh_rm_iface.c").read_text()
+decl = "int gh_rm_mem_append(gh_memparcel_handle_t handle, u8 flags,\n\t\tstruct gh_sgl_entry *sgl_entries, u32 n_sgl_entries)"
+assert decl + "\n{" in iface
+assert "EXPORT_SYMBOL_GPL(gh_rm_mem_append);" in iface
+header = (pkg.parent / "op15_phase7/include/linux/gunyah/gh_rm_drv.h").read_text()
+assert header.count(decl + ";") == 1
 proof = (pkg / "proof/qcom_scm.h").read_text()
 lines = []
 for name in ("QCOM_SCM_VMID_HLOS","QCOM_SCM_VMID_SOCCP","QCOM_SCM_VMID_OEMVM","QCOM_SCM_VMID_TVM"):
@@ -488,6 +496,6 @@ PY
 cmp "$OUT/Module.symvers" "$KERNEL/bazel-bin/common/kernel_aarch64/Module.symvers"
 cat "$OUT/phase8-results.tsv"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-  { echo '### OP15 Phase 8a: Gunyah Resource Manager and dependent driver probes (offline only)'; echo '~~~'; cat "$OUT/phase8-results.tsv"; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
+  { echo '### OP15 Phase 8b: Gunyah Resource Manager and dependent driver probes (offline only)'; echo '~~~'; cat "$OUT/phase8-results.tsv"; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
 fi
 exit "$failed"
