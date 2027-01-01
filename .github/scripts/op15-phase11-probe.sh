@@ -204,6 +204,7 @@ ddk_module(
 
 ddk_module(
     name = "qmi_helpers",
+    visibility = ["//op15_phase12:__pkg__"],
     srcs = ["qmi_interface.c","qmi_encdec.c"],
     hdrs = ["include/linux/soc/qcom/qmi.h"],
     includes = [".","include"],
