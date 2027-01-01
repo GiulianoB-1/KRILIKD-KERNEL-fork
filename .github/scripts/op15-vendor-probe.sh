@@ -335,6 +335,12 @@ if [[ "$failed" == 0 ]]; then
 else
   printf '%s\n' "Phase 9 blocked by a prior regression." > "$OUT/phase9-status.txt"
 fi
+# Phase 10a: SCM provider after all preceding offline regression gates.
+if [[ "$failed" == 0 ]]; then
+  bash "$ROOT/.github/scripts/op15-phase10-probe.sh" || failed=1
+else
+  printf '%s\n' "Phase 10 blocked by a prior regression." > "$OUT/phase10-status.txt"
+fi
 # Check the kernel symbol version table was not changed during external builds.
 cmp "$OUT/Module.symvers" "$KERNEL/bazel-bin/common/kernel_aarch64/Module.symvers"
 (cd "$OUT" && find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
