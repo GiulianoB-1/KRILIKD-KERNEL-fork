@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 11a: downstream SCM, display/USB and QMI providers. Offline only.
+# Phase 11b: downstream SCM, display/USB and QMI providers. Offline only.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 KERNEL="$ROOT/kernel"
@@ -9,7 +9,7 @@ PIN=d56830f69fa7cdda22716d65c8a7c89848938cf2
 BASE="https://raw.githubusercontent.com/OnePlusOSS/android_kernel_oneplus_sm8850/$PIN"
 mkdir -p "$PKG" "$OUT"
 cd "$KERNEL"
-printf '%s\n' 'Phase 11a: offline source and ABI probes. No boot or flash.' > "$OUT/phase11-status.txt"
+printf '%s\n' 'Phase 11b: offline source and ABI probes. No boot or flash.' > "$OUT/phase11-status.txt"
 printf '%s\n' "$BASE" > "$OUT/phase11-source-origins.txt"
 fetch() {
   local path="$1" sha="$2" dest="$3"
@@ -64,6 +64,36 @@ for p in sorted(pkg.glob("*")):
     if old!=new:
         p.write_text(new)
         (out/("phase11-"+p.name+".patch")).write_text("".join(difflib.unified_diff(old.splitlines(keepends=True),new.splitlines(keepends=True),fromfile="a/"+p.name,tofile="b/"+p.name)))
+PY
+# Phase 11b: Linux 6.18 compatibility fixes for the two failed sources.
+# Preserve the SMMU event callback and secure-buffer page count/order.
+# nth_page() was removed upstream; the target uses a linear vmemmap and
+# the candidate scatterlist iterator itself uses page-pointer arithmetic.
+grep -qx 'CONFIG_SPARSEMEM_VMEMMAP=y' "$OUT/kernel-final.config"
+python3 - "$PKG" "$OUT" "$KERNEL_SOURCE_COMMIT" <<'PY'
+from pathlib import Path
+import difflib,re,subprocess,sys
+pkg,out=map(Path,sys.argv[1:3])
+commit=sys.argv[3]
+header=subprocess.check_output(["git","-C","common","show",f"{commit}:include/linux/scatterlist.h"],text=True)
+proof=re.search(r"static inline struct page\s*\*\s*sg_page_iter_page\s*\([^)]*\)\s*\{\s*return\s+sg_page\(piter->sg\)\s*\+\s*piter->sg_pgoffset\s*;\s*\}",header)
+assert proof, "Candidate scatterlist page arithmetic was not verified"
+(out/"phase11b-scatterlist-proof.txt").write_text(commit+"\n"+proof.group(0)+"\n")
+def patch(name,old,new):
+    p=pkg/name
+    src=p.read_text()
+    assert src.count(old)==1,(name,old)
+    dst=src.replace(old,new,1)
+    p.write_text(dst)
+    (out/("phase11b-"+name+".patch")).write_text("".join(difflib.unified_diff(src.splitlines(keepends=True),dst.splitlines(keepends=True),fromfile="a/"+name,tofile="b/"+name)))
+s=(pkg/"arm_smmu_pmu.c").read_text()
+assert len(re.findall(r"\bsmmu_pmu_event_show\b",s))==2
+assert re.search(r"__ATTR\(_name,\s*0444,\s*smmu_pmu_event_show,\s*NULL\)",s)
+assert not re.search(r"EXPORT_SYMBOL(?:_[A-Z]+)*\(\s*smmu_pmu_event_show\b",s)
+patch("arm_smmu_pmu.c","ssize_t smmu_pmu_event_show(struct device *dev,","static ssize_t smmu_pmu_event_show(struct device *dev,")
+s=(pkg/"secure_buffer.c").read_text()
+assert re.search(r"for_each_sg\(table->sgl,\s*sg,\s*table->nents,\s*i\)\s*\{\s*npages\s*=\s*sg->length\s*/\s*PAGE_SIZE;\s*if\s*\(sg->length\s*%\s*PAGE_SIZE\)\s*npages\+\+;\s*while\s*\(npages--\)\s*set_page_private\(nth_page\(sg_page\(sg\),\s*npages\),\s*flag\);",s)
+patch("secure_buffer.c","set_page_private(nth_page(sg_page(sg), npages), flag);","set_page_private(sg_page(sg) + npages, flag);")
 PY
 # Reuse an actual candidate Kconfig definition when available. When absent,
 # extract the exact OEM declaration (including dependencies) from pinned Kconfig.
@@ -362,6 +392,6 @@ PY
 cmp "$OUT/Module.symvers" "$KERNEL/bazel-bin/common/kernel_aarch64/Module.symvers"
 cat "$OUT/phase11-results.tsv"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-  { echo '### OP15 Phase 11a: downstream providers (offline only)'; echo '~~~'; cat "$OUT/phase11-results.tsv"; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
+  { echo '### OP15 Phase 11b: downstream providers (offline only)'; echo '~~~'; cat "$OUT/phase11-results.tsv"; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
 fi
 exit "$failed"
