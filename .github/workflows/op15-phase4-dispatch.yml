@@ -1,4 +1,4 @@
-name: OP15 Phase 11a - SCM consumers display USB and QMI
+name: OP15 Phase 11b - SMMU and secure-buffer compatibility
 on:
   push:
     branches: [op15-6.18-lab]
