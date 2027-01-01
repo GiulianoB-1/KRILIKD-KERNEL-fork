@@ -175,7 +175,7 @@ ddk_module(
 
 ddk_module(
     name = "gh_rm_drv",
-    visibility = ["//op15_phase10:__pkg__", "//op15_phase11:__pkg__"],
+    visibility = ["//op15_phase10:__pkg__", "//op15_phase11:__pkg__", "//op15_phase12:__pkg__"],
     srcs = ["gh_rm_core.c","gh_rm_iface.c","gh_rm_trace.h","op15-scm-vmids.h"],
     hdrs = ["gh_rm_drv_private.h","include/linux/gunyah/gh_vm.h","include/soc/qcom/secure_buffer.h","drivers/virt/gunyah/rsc_mgr.h"],
     includes = [".","include"],
