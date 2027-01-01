@@ -1,4 +1,4 @@
-name: OP15 Phase 9a - Qualcomm foundation modules
+name: OP15 Phase 9b - SMD callback and OEM ADC header
 on:
   push:
     branches: [op15-6.18-lab]
