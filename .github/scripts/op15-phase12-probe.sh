@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 12a: PDR, DMA mapping, GPIO and protected-memory providers. Offline only.
+# Phase 12b: PDR, DMA mapping, GPIO and protected-memory providers. Offline only.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 KERNEL="$ROOT/kernel"
@@ -9,7 +9,7 @@ PIN=d56830f69fa7cdda22716d65c8a7c89848938cf2
 BASE="https://raw.githubusercontent.com/OnePlusOSS/android_kernel_oneplus_sm8850/$PIN"
 mkdir -p "$PKG" "$OUT"
 cd "$KERNEL"
-printf '%s\n' 'Phase 12a: offline source and ABI probes. No boot or flash.' > "$OUT/phase12-status.txt"
+printf '%s\n' 'Phase 12b: offline source and ABI probes. No boot or flash.' > "$OUT/phase12-status.txt"
 printf '%s\n' "$BASE" > "$OUT/phase12-source-origins.txt"
 fetch() {
   local path="$1" sha="$2" dest="$3"
@@ -33,6 +33,7 @@ fetch include/linux/dma-mapping-fast.h d3b0156de02c05d352518dbe4be977905f444042 
 fetch include/linux/io-pgtable-fast.h ef2351096a573849aafc75e49aed41f2353e431d include/linux/io-pgtable-fast.h
 fetch drivers/virt/gunyah/gh_rm_heap_manager.c f847c68f1c91eb2aeca9f800880c492df7badf13 gh_rm_heap_manager.c
 fetch include/linux/gunyah/gh_rm_heap_manager.h ecd18a62a8ad5d796cce94bea3c7643439664ca9 include/linux/gunyah/gh_rm_heap_manager.h
+fetch include/linux/firmware/qcom/qcom_scm.h 4dbaedef26d63bf33929ffd97140ea97c2e6df38 proof/qcom_scm-6.12.h
 fetch drivers/soc/qcom/Kconfig 82776a929f4b4e460ff037018343c1f5186c50cb proof/drivers/soc/qcom/Kconfig
 fetch drivers/dma-buf/heaps/Kconfig 81657f9e2a0914aeebc46ab9bcd59094f604c8b5 proof/drivers/dma-buf/heaps/Kconfig
 fetch drivers/iommu/Kconfig 1af8d32e1e05ee81eb3676582a05deb918834945 proof/drivers/iommu/Kconfig
@@ -117,6 +118,80 @@ for p in files:
     if new!=old:
         p.write_text(new)
         (out/("phase12-"+str(p.relative_to(pkg)).replace("/","_")+".patch")).write_text("".join(difflib.unified_diff(old.splitlines(keepends=True),new.splitlines(keepends=True),fromfile="a/"+str(p.relative_to(pkg)),tofile="b/"+str(p.relative_to(pkg)))))
+PY
+# Phase 12b: make the two compiler-diagnosed API fixes only. Prove the
+# GPIO changes against the exact candidate and preserve the stock exports.
+python3 - "$PKG" "$OUT" "$KERNEL_SOURCE_COMMIT" <<'PY'
+from pathlib import Path
+import difflib,re,subprocess,sys
+pkg,out=map(Path,sys.argv[1:3])
+commit=sys.argv[3]
+def candidate(rel):
+    raw=subprocess.check_output(["git","-C","common","show",f"{commit}:{rel}"],text=True)
+    assert Path("common",rel).read_text()==raw,rel
+    return raw
+pin=candidate("include/linux/pinctrl/pinconf-generic.h")
+gpio=candidate("include/linux/gpio/driver.h")
+msm=candidate("drivers/pinctrl/qcom/pinctrl-msm.c")
+assert re.search(r"(?m)^\s*PIN_CONFIG_LEVEL\s*,",pin)
+assert not re.search(r"(?m)^\s*PIN_CONFIG_OUTPUT\s*,",pin)
+assert re.search(r"int\s*\(\*set\)\s*\(struct gpio_chip \*\w+,\s*unsigned int \w+,\s*int \w+\)",gpio)
+def fn(src):
+    m=re.search(r"(?ms)^static (?:void|int) msm_gpio_set\(struct gpio_chip \*chip, unsigned(?: int)? offset, int value\)\n\{.*?^\}",src)
+    assert m, "Expected msm_gpio_set callback"
+    return m.group(0)
+def patch(rel,transform):
+    p=pkg/rel
+    old=p.read_text()
+    new=transform(old)
+    assert new!=old,rel
+    p.write_text(new)
+    (out/("phase12b-"+rel.replace("/","_")+".patch")).write_text("".join(difflib.unified_diff(old.splitlines(keepends=True),new.splitlines(keepends=True),fromfile="a/"+rel,tofile="b/"+rel)))
+def gpio_port(src):
+    old=fn(src)
+    assert old.startswith("static void msm_gpio_set(")
+    assert old.endswith("raw_spin_unlock_irqrestore(&pctrl->lock, flags);\n}")
+    new=old.replace("static void msm_gpio_set(struct gpio_chip *chip, unsigned offset, int value)","static int msm_gpio_set(struct gpio_chip *chip, unsigned int offset, int value)",1)
+    assert new!=old
+    new=new[:-2]+"\n\n\treturn 0;\n}"
+    # The MMIO operations and lock handling are the same as in Linux 6.18.
+    normalize=lambda t: re.sub(r"\s+","",t)
+    assert normalize(new)==normalize(fn(msm)), "Candidate GPIO implementation differs; review manually"
+    src,n=re.subn(r"\bPIN_CONFIG_OUTPUT\b","PIN_CONFIG_LEVEL",src)
+    assert n==3
+    assert len(re.findall(r"\bPIN_CONFIG_LEVEL\b",msm))>=3
+    assert src.count(old)==1
+    return src.replace(old,new,1)
+patch("pinctrl-msm.c",gpio_port)
+(out/"phase12b-gpio-candidate-proof.txt").write_text(commit+"\n"+fn(msm)+"\n"+re.search(r"int\s*\(\*set\)\s*\(struct gpio_chip \*\w+,\s*unsigned int \w+,\s*int \w+\)",gpio).group(0)+"\n")
+# These two functions already exist and are exported by stock. Declare them
+# in the public OEM header; no static conversion or dropped exports.
+src=(pkg/"pinctrl-msm.c").read_text()
+for name in ("debug_pintctrl_msm_enable","debug_pintctrl_msm_disable"):
+    assert src.count("void "+name+"(void)\n{")==1
+    assert src.count("EXPORT_SYMBOL("+name+");")==1
+def declare(src):
+    assert src.count("\n#endif /* __LINUX_PINCTRL_MSM_H__ */")==1
+    return src.replace("\n#endif /* __LINUX_PINCTRL_MSM_H__ */","\nvoid debug_pintctrl_msm_enable(void);\nvoid debug_pintctrl_msm_disable(void);\n\n#endif /* __LINUX_PINCTRL_MSM_H__ */",1)
+patch("include/linux/pinctrl/qcom-pinctrl.h",declare)
+# The existing heap driver uses the firmware VMID. Recover that exact
+# constant from both pinned OnePlus headers, not a fabricated replacement.
+name="QCOM_SCM_VMID_GH_RM"
+def vmid(p):
+    v=re.findall(r"(?m)^#define\s+"+name+r"\s+(0x[0-9A-Fa-f]+|[0-9]+)\s*$",p.read_text())
+    assert len(v)==1,(p,v)
+    return v[0]
+old=vmid(pkg/"proof/qcom_scm-6.12.h")
+new=vmid(pkg/"include/linux/firmware/qcom/qcom_scm.h")
+assert int(old,0)==int(new,0)
+(out/"phase12b-heap-vmid-proof.txt").write_text("Pinned OEM header: "+old+"\nPhase 10 SCM header: "+new+"\n")
+def heap(src):
+    anchor='#include "include/linux/gunyah/gh_rm_heap_manager.h"'
+    assert src.count(anchor)==1
+    assert src.count("rm_heap_manager->rm_vmid = QCOM_SCM_VMID_GH_RM;")==1
+    block="\n/* Exact, cross-checked OEM firmware ID. */\n#ifndef "+name+"\n#define "+name+" "+new+"\n#elif "+name+" != "+new+"\n#error \"Conflicting firmware RM VMID\"\n#endif\n"
+    return src.replace(anchor,anchor+"\n"+block,1)
+patch("gh_rm_heap_manager.c",heap)
 PY
 # Real OEM config declarations, where absent from the exact common candidate.
 # All configs below are isolated DDK settings, not the deployment kernel config.
@@ -380,6 +455,6 @@ PY
 cmp "$OUT/Module.symvers" "$KERNEL/bazel-bin/common/kernel_aarch64/Module.symvers"
 cat "$OUT/phase12-results.tsv"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-  { echo '### OP15 Phase 12a: downstream providers (offline only)'; echo '~~~'; cat "$OUT/phase12-results.tsv"; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
+  { echo '### OP15 Phase 12b: downstream providers (offline only)'; echo '~~~'; cat "$OUT/phase12-results.tsv"; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
 fi
 exit "$failed"
