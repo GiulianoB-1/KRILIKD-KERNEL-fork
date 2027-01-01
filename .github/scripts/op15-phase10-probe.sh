@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 10a: SCM provider source/ABI probe only. Never load or flash.
+# Phase 10b: SCM provider source/ABI probe only. Never load or flash.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 KERNEL="$ROOT/kernel"
@@ -11,7 +11,7 @@ BASE="https://raw.githubusercontent.com/OnePlusOSS/android_kernel_oneplus_sm8850
 COMMON_BASE="https://raw.githubusercontent.com/OnePlusOSS/android_kernel_common_oneplus_sm8850/$COMMON_PIN"
 mkdir -p "$PKG" "$OUT"
 cd "$KERNEL"
-printf '%s\n' "Phase 10a: SCM offline only. Sibling OP15T source, not exact OP15 Android 17 source." > "$OUT/phase10-status.txt"
+printf '%s\n' "Phase 10b: SCM offline only. Sibling OP15T source, not exact OP15 Android 17 source." > "$OUT/phase10-status.txt"
 printf '%s\n' "$BASE" "$COMMON_BASE" > "$OUT/phase10-source-origins.txt"
 fetch() {
   local base="$1" path="$2" sha="$3" dest="$4"
@@ -67,6 +67,31 @@ for p in sorted(pkg.rglob("*")):
         rel=str(p.relative_to(pkg))
         p.write_text(new)
         (out/("phase10-"+rel.replace("/","_")+".patch")).write_text("".join(difflib.unified_diff(old.splitlines(keepends=True),new.splitlines(keepends=True),fromfile="a/"+rel,tofile="b/"+rel)))
+PY
+# Phase 10b: 6.18 requires declarations for non-static functions.
+# Keep both original functions and linkage. The source definitions, not
+# guessed signatures, are the authority; no warning suppression or exports.
+python3 - "$PKG" "$OUT" <<'PY'
+import difflib,re,sys
+from pathlib import Path
+pkg,out=map(Path,sys.argv[1:])
+source=(pkg/"qcom_scm.c").read_text()
+p=pkg/"qcom_scm.h"
+old=p.read_text()
+declarations=[
+    "int __qcom_scm_get_feat_version(struct device *dev, u64 feat_id, u64 *version)",
+    "void qcom_scm_halt_spmi_pmic_arbiter(void)",
+]
+for decl in declarations:
+    assert source.count(decl+"\n{")==1,decl
+    assert decl+";" not in old,decl
+    name=re.search(r"\b(\w+)\(",decl).group(1)
+    assert not re.search(r"EXPORT_SYMBOL(?:_[A-Z]+)*\(\s*"+name+r"\s*[,)]",source),name
+anchor="struct qcom_tzmem_pool *qcom_scm_get_tzmem_pool(void);\n"
+assert old.count(anchor)==1
+new=old.replace(anchor,anchor+"\n"+"\n".join(d+";" for d in declarations)+"\n",1)
+p.write_text(new)
+(out/"phase10b-scm-prototypes.patch").write_text("".join(difflib.unified_diff(old.splitlines(keepends=True),new.splitlines(keepends=True),fromfile="a/qcom_scm.h",tofile="b/qcom_scm.h")))
 PY
 # Candidate Kconfig is authoritative. SCM is hidden and must be selected
 # by the isolated probe target; SHMBRIDGE is necessary for stock TZMem exports.
@@ -268,6 +293,6 @@ fi
 printf '%s\t%s\t%s\t%s\n' qcom_scm "$rc" "$abi_rc" "$contract_rc" | tee -a "$OUT/phase10-results.tsv"
 cmp "$OUT/Module.symvers" "$KERNEL/bazel-bin/common/kernel_aarch64/Module.symvers"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-  { echo '### OP15 Phase 10a: SCM provider (offline only)'; echo '~~~'; cat "$OUT/phase10-results.tsv"; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
+  { echo '### OP15 Phase 10b: SCM provider (offline only)'; echo '~~~'; cat "$OUT/phase10-results.tsv"; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
 fi
 [[ "$rc" == 0 && "$abi_rc" == 0 && "$contract_rc" == 0 ]]
