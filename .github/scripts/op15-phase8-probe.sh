@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 8b: dependency-aware vendor DDK probes. Offline only; never load or flash.
+# Phase 8c: dependency-aware vendor DDK probes. Offline only; never load or flash.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 KERNEL="$ROOT/kernel"
@@ -9,7 +9,7 @@ PIN=d56830f69fa7cdda22716d65c8a7c89848938cf2
 BASE="https://raw.githubusercontent.com/OnePlusOSS/android_kernel_oneplus_sm8850/$PIN"
 mkdir -p "$PKG" "$OUT"
 cd "$KERNEL"
-printf '%s\n' 'Offline Phase 8b: Gunyah Resource Manager and dependent driver probes. No flash.' > "$OUT/phase8-status.txt"
+printf '%s\n' 'Offline Phase 8c: Gunyah Resource Manager and dependent driver probes. No flash.' > "$OUT/phase8-status.txt"
 fetch() {
   local path="$1" sha="$2" dest="$3"
   mkdir -p "$PKG/$(dirname "$dest")"
@@ -40,6 +40,15 @@ fetch drivers/virt/gunyah/gh_vcpu_mgr.c 3cf2f2cc4b8d18b8052aaf7dd34c1d4c586f5e9d
 fetch drivers/virt/gunyah/gh_vcpu_mgr.h 12db666227bc64d121e9c95c6fc81ec4d6ec6d6d gh_vcpu_mgr.h
 fetch drivers/virt/gunyah/gh_vcpu_mgr_trace.h 503eb1aba2137581bec8a2e8dabe697d6e01c878 gh_vcpu_mgr_trace.h
 fetch include/linux/firmware/qcom/qcom_scm.h 4dbaedef26d63bf33929ffd97140ea97c2e6df38 proof/qcom_scm.h
+# Phase 8c: provide the exact same OEM API header to each consumer's
+# hermetic DDK sandbox. Transitive module dependencies alone do not stage it.
+rm_header=include/linux/gunyah/gh_rm_drv.h
+cp "$KERNEL/op15_phase7/$rm_header" "$PKG/$rm_header"
+cmp "$KERNEL/op15_phase7/$rm_header" "$PKG/$rm_header"
+for h in include/linux/gunyah/gh_common.h include/linux/gunyah/gh_errno.h include/linux/gunyah/hcall_common.h arch/arm64/include/asm/gunyah/hcall.h; do
+  cmp "$KERNEL/op15_phase7/$h" "$PKG/$h"
+done
+printf '%s\t%s\n' "$(git hash-object "$PKG/$rm_header")" "$rm_header (patched Phase 7 provider header)" > "$OUT/phase8c-shared-headers.tsv"
 # This is the kernel's private Resource Manager contract. Never substitute the
 # 6.12 private layout or a synthetic header to make compilation succeed.
 h=drivers/virt/gunyah/rsc_mgr.h
@@ -119,6 +128,7 @@ config GH_MEM_NOTIFIER
 	depends on GH_RM_DRV
 EOF
 cat > "$PKG/gh_mem_notifier.defconfig" <<'EOF'
+CONFIG_GH_RM_DRV=m
 CONFIG_GH_MEM_NOTIFIER=m
 EOF
 cat > "$PKG/gh_irq_lend.Kconfig" <<'EOF'
@@ -127,6 +137,8 @@ config GH_IRQ_LEND
 	depends on GH_RM_DRV
 EOF
 cat > "$PKG/gh_irq_lend.defconfig" <<'EOF'
+CONFIG_GH_RM_DRV=m
+CONFIG_QTVM_WITH_AVF=y
 CONFIG_GH_IRQ_LEND=m
 EOF
 cat > "$PKG/gh_rm_booster.Kconfig" <<'EOF'
@@ -135,6 +147,7 @@ config GH_RM_BOOSTER
 	depends on GH_RM_DRV
 EOF
 cat > "$PKG/gh_rm_booster.defconfig" <<'EOF'
+CONFIG_GH_RM_DRV=m
 CONFIG_GH_RM_BOOSTER=m
 EOF
 cat > "$PKG/gh_vcpu_mgr.Kconfig" <<'EOF'
@@ -143,6 +156,7 @@ config GH_VCPU_MGR
 	depends on GUNYAH
 EOF
 cat > "$PKG/gh_vcpu_mgr.defconfig" <<'EOF'
+CONFIG_GH_RM_DRV=m
 CONFIG_GH_VCPU_MGR=m
 EOF
 cat > "$PKG/BUILD.bazel" <<'EOF'
@@ -174,7 +188,7 @@ ddk_module(
 ddk_module(
     name = "gh_mem_notifier",
     srcs = ["gh_mem_notifier.c"],
-    hdrs = ["include/linux/gunyah/gh_mem_notifier.h"],
+    hdrs = ["include/linux/gunyah/gh_rm_drv.h","include/linux/gunyah/gh_common.h","include/linux/gunyah/gh_mem_notifier.h"],
     includes = [".","include"],
     deps = [":gh_rm_drv"],
     kconfig = "gh_mem_notifier.Kconfig",
@@ -186,9 +200,9 @@ ddk_module(
 ddk_module(
     name = "gh_irq_lend",
     srcs = ["gh_irq_lend.c"],
-    hdrs = ["include/linux/gunyah/gh_irq_lend.h"],
+    hdrs = ["include/linux/gunyah/gh_rm_drv.h","include/linux/gunyah/gh_common.h","include/linux/gunyah/gh_irq_lend.h","include/linux/gunyah/gh_vm.h","gh_rm_drv_private.h","drivers/virt/gunyah/rsc_mgr.h"],
     includes = [".","include"],
-    deps = [":gh_rm_drv"],
+    deps = [":gh_rm_drv","//op15_phase7:gh_dbl"],
     kconfig = "gh_irq_lend.Kconfig",
     defconfig = "gh_irq_lend.defconfig",
     out = "gh_irq_lend.ko",
@@ -198,7 +212,8 @@ ddk_module(
 ddk_module(
     name = "gh_rm_booster",
     srcs = ["gh_rm_booster.c","gh_rm_booster.h"],
-    includes = [".","include"],
+    hdrs = ["include/linux/gunyah/gh_rm_drv.h","include/linux/gunyah/gh_common.h","include/linux/gunyah/gh_errno.h","include/linux/gunyah/hcall_common.h","arch/arm64/include/asm/gunyah/hcall.h","gh_rm_drv_private.h","drivers/virt/gunyah/rsc_mgr.h"],
+    includes = [".","include","arch/arm64/include"],
     deps = [":gh_rm_drv"],
     kconfig = "gh_rm_booster.Kconfig",
     defconfig = "gh_rm_booster.defconfig",
@@ -209,7 +224,8 @@ ddk_module(
 ddk_module(
     name = "gh_vcpu_mgr",
     srcs = ["gh_vcpu_mgr.c","gh_vcpu_mgr.h","gh_vcpu_mgr_trace.h"],
-    includes = [".","include"],
+    hdrs = ["include/linux/gunyah/gh_rm_drv.h","include/linux/gunyah/gh_common.h","include/linux/gunyah/gh_errno.h","include/linux/gunyah/hcall_common.h","arch/arm64/include/asm/gunyah/hcall.h","include/linux/gunyah/gh_vm.h"],
+    includes = [".","include","arch/arm64/include"],
     deps = [":gh_rm_drv"],
     kconfig = "gh_vcpu_mgr.Kconfig",
     defconfig = "gh_vcpu_mgr.defconfig",
@@ -476,8 +492,16 @@ for provider, symbols in expected["required_provider_imports"].items():
     phase = "phase7" if provider in ("gh_arm_drv", "gh_dbl", "gh_msgq") else "phase8"
     table = {l.split()[1]: l.split()[2] for l in (out / f"{phase}-{provider}-exports.symvers").read_text().splitlines()}
     missing_links[provider] = [s for s in symbols if s not in table or s not in refs or refs[s]["provider"] != table[s]]
-ok = not missing_exports and not any(missing_links.values())
-print(json.dumps({"target": target, "missing_stock_exports": missing_exports, "missing_stock_provider_links": missing_links, "pass": ok}, indent=2))
+# Guard the stock direct core Gunyah links as well: enabling a vendor
+# header's disabled-config fallback must not silently remove VM functionality.
+required_core = {
+    "gh_rm_drv": ["gunyah_rm_call", "gunyah_rm_notifier_register", "gunyah_rm_notifier_unregister", "gunyah_qtvm_register_notifier"],
+    "gh_irq_lend": ["gunyah_qtvm_register_notifier", "gunyah_qtvm_unregister_notifier"],
+    "gh_vcpu_mgr": ["gunyah_vm_get", "gunyah_vm_put", "gunyah_hypercall_vcpu_run"],
+}.get(target, [])
+missing_core = [n for n in required_core if n not in refs or refs[n]["provider"] != "vmlinux"]
+ok = not missing_exports and not any(missing_links.values()) and not missing_core
+print(json.dumps({"target": target, "missing_stock_exports": missing_exports, "missing_stock_provider_links": missing_links, "missing_stock_core_gunyah_links": missing_core, "pass": ok}, indent=2))
 sys.exit(0 if ok else 1)
 PY
       fi
@@ -496,6 +520,7 @@ PY
 cmp "$OUT/Module.symvers" "$KERNEL/bazel-bin/common/kernel_aarch64/Module.symvers"
 cat "$OUT/phase8-results.tsv"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-  { echo '### OP15 Phase 8b: Gunyah Resource Manager and dependent driver probes (offline only)'; echo '~~~'; cat "$OUT/phase8-results.tsv"; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
+  { echo '### OP15 Phase 8c: Gunyah Resource Manager and dependent driver probes (offline only)'; echo '~~~'; cat "$OUT/phase8-results.tsv"; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
 fi
 exit "$failed"
+
