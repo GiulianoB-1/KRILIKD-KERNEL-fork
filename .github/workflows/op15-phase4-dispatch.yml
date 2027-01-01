@@ -1,4 +1,4 @@
-name: OP15 Phase 11b - SMMU and secure-buffer compatibility
+name: OP15 Phase 12a - PDR, DMA, GPIO and memory providers
 on:
   push:
     branches: [op15-6.18-lab]
