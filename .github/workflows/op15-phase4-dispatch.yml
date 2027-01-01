@@ -1,4 +1,4 @@
-name: OP15 Phase 9b - SMD callback and OEM ADC header
+name: OP15 Phase 10a - SCM secure memory provider
 on:
   push:
     branches: [op15-6.18-lab]
