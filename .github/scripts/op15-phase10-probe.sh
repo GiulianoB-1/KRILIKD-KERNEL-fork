@@ -114,6 +114,7 @@ load("//build/kernel/kleaf:kernel.bzl", "ddk_module")
 
 ddk_module(
     name = "qcom_scm",
+    visibility = ["//op15_phase11:__pkg__"],
     srcs = ["qcom_scm.c","qcom_scm-smc.c","qcom_scm-legacy.c","qcom_tzmem.c","qtee_shmbridge.c","qcom_scm.h","qcom_tzmem.h","qtee_shmbridge_internal.h","lcp-ppddr-internal.h"],
     hdrs = glob(["include/**/*.h"]),
     includes = [".","include"],
