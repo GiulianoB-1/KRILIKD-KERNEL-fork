@@ -1,4 +1,4 @@
-name: OP15 Phase 12a - PDR, DMA, GPIO and memory providers
+name: OP15 Phase 12b - GPIO API and RM firmware ID
 on:
   push:
     branches: [op15-6.18-lab]
