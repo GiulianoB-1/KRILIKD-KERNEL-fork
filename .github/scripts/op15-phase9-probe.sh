@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 9a: additional OEM foundation modules, offline DDK validation only.
+# Phase 9b: additional OEM foundation modules, offline DDK validation only.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 KERNEL="$ROOT/kernel"
@@ -9,7 +9,7 @@ PIN=d56830f69fa7cdda22716d65c8a7c89848938cf2
 BASE="https://raw.githubusercontent.com/OnePlusOSS/android_kernel_oneplus_sm8850/$PIN"
 mkdir -p "$PKG" "$OUT"
 cd "$KERNEL"
-printf '%s\n' 'Phase 9a: shared-memory, PIL, Gunyah trace, ADC, SCMI. No load or flash.' > "$OUT/phase9-status.txt"
+printf '%s\n' 'Phase 9b: shared-memory, PIL, Gunyah trace, ADC, SCMI. No load or flash.' > "$OUT/phase9-status.txt"
 fetch() {
   local path="$1" sha="$2" dest="$3"
   mkdir -p "$PKG/$(dirname "$dest")"
@@ -30,6 +30,33 @@ fetch include/linux/iio/adc/qcom-vadc-common.h d0dc57e95d893d26267372e6597f09a88
 fetch include/linux/adc-tm-clients.h e2c53459dd42b6e5f028c56150873968fc7becd2 include/linux/adc-tm-clients.h
 fetch drivers/firmware/arm_scmi/qcom_scmi_vendor.c 3bc04fbaf6013370cf7ede51d4f5e0f40d21f878 qcom_scmi_vendor.c
 fetch include/linux/qcom_scmi_vendor.h 440a08a5e55c30699794618677025dd7bf7f5214 include/linux/qcom_scmi_vendor.h
+# Phase 9b: adapt the platform driver's callback field and use the pinned
+# OEM ADC public layout explicitly, rather than shadowing the global header.
+# Keep all ADC calibration constants, enums, structures and algorithms intact.
+python3 - "$KERNEL" "$PKG" "$OUT" "$KERNEL_SOURCE_COMMIT" <<'PY'
+import difflib,re,subprocess,sys
+from pathlib import Path
+kernel,pkg,out=map(Path,sys.argv[1:4])
+commit=sys.argv[4]
+platform=subprocess.check_output(["git","-C",str(kernel/"common"),"show",f"{commit}:include/linux/platform_device.h"],text=True)
+assert re.search(r"void\s*\(\*remove\)\s*\(struct platform_device\s*\*\s*(?:\w+)?\s*\)",platform), "Expected 6.18 void platform remove callback"
+def patch(rel,old,new):
+    p=pkg/rel
+    src=p.read_text()
+    assert src.count(old)==1,(rel,old)
+    dst=src.replace(old,new,1)
+    p.write_text(dst)
+    (out/("phase9b-"+rel.replace("/","_")+".patch")).write_text("".join(difflib.unified_diff(
+        src.splitlines(keepends=True),dst.splitlines(keepends=True),fromfile="a/"+rel,tofile="b/"+rel)))
+smd=(pkg/"qcom_smd.c").read_text()
+assert re.search(r"static void qcom_smd_remove\(struct platform_device\s*\*\s*pdev\)",smd)
+patch("qcom_smd.c",".remove_new = qcom_smd_remove,",".remove = qcom_smd_remove,")
+adc="include/linux/iio/adc/qcom-vadc-common.h"
+hdr=(pkg/adc).read_text()
+assert all(x in hdr for x in ("SCALE_HW_CALIB_CUR","full_scale_code_raw","PMIC5_SMB1398_TEMP_CONSTANT","PMIC5_PM2250_S3_DIE_TEMP_CONSTANT","PMIC5_GEN3_USB_IN_I_SCALE_FACTOR","R_PU_10K","struct adc_tm_config"))
+patch("qcom-vadc-common.c","#include <linux/iio/adc/qcom-vadc-common.h>","#include \"include/linux/iio/adc/qcom-vadc-common.h\"")
+patch(adc,"#include <linux/adc-tm-clients.h>","#include \"../../adc-tm-clients.h\"")
+PY
 # Use the same SMEM public contract as the verified provider (Phase 7).
 h=include/linux/soc/qcom/smem.h
 fetch "$h" fb5a2efed9e2f43959ee914b47da2402529e9c71 "$h"
@@ -309,6 +336,6 @@ PY
 cmp "$OUT/Module.symvers" "$KERNEL/bazel-bin/common/kernel_aarch64/Module.symvers"
 cat "$OUT/phase9-results.tsv"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-  { echo '### OP15 Phase 9a: foundation probes (offline only)'; echo '~~~'; cat "$OUT/phase9-results.tsv"; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
+  { echo '### OP15 Phase 9b: foundation probes (offline only)'; echo '~~~'; cat "$OUT/phase9-results.tsv"; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
 fi
 exit "$failed"
